@@ -1,5 +1,5 @@
-import { createContext, useMemo, useState } from 'react';
-import { login as loginService } from '../services/auth.service';
+import { createContext, useMemo, useState, useEffect } from 'react';
+import { login as loginService, register as registerService, googleLogin as googleLoginService } from '../services/auth.service';
 import { clearSession, getToken, getUser, saveSession } from '../utils/storage';
 
 export const AuthContext = createContext(null);
@@ -16,6 +16,21 @@ export function AuthProvider({ children }) {
     return result.user;
   }
 
+  async function register(credentials) {
+    const result = await registerService(credentials);
+    return result;
+  }
+
+  async function googleLogin(token, user) {
+    const result = await googleLoginService(token, user);
+    if (result.ok && result.user) {
+      saveSession(token, result.user);
+      setToken(token);
+      setUser(result.user);
+    }
+    return result;
+  }
+
   function logout() {
     clearSession();
     setToken(null);
@@ -29,6 +44,8 @@ export function AuthProvider({ children }) {
       isAuthenticated: Boolean(token && user),
       isAdmin: user?.tipo_usuario === 'administrador' || user?.rol === 'admin',
       login,
+      register,
+      googleLogin,
       logout
     }),
     [token, user]

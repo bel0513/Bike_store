@@ -13,3 +13,14 @@ export function login(data) {
     body: JSON.stringify(data)
   });
 }
+
+export function googleLogin(token, user) {
+  // Enviar el token y usuario desde el callback de Google al backend para validar
+  return api('/auth/google/verify', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ token, user })
+  });
+}
