@@ -30,6 +30,7 @@ export function AboutPage() {
       <section className="about-team page-width" aria-labelledby="about-team-title">
         <p className="eyebrow purple">NUESTRO EQUIPO</p>
         <h2 id="about-team-title">Conoce a los que hacen que BikeGo funcione</h2>
+        <p className="about-team-intro">Somos personas capaces de aprender y esta página la hicimos con el fin de desarrollar habilidades para ejercerlas en la etapa productiva.</p>
         <div className="about-team-grid">
           {teamMembers.map((member) => (
             <article className="about-team-card" key={member.initials}>
