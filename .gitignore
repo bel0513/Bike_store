@@ -1,0 +1,36 @@
+# Herramientas de IA
+.claude/
+
+# Dependencias
+**/node_modules/
+
+# Variables de entorno
+**/.env
+**/.env.local
+**/.env.development
+**/.env.production
+**/.env.*.local
+
+# Build / salida de compilación
+**/dist/
+**/build/
+
+# Logs
+**/npm-debug.log*
+**/yarn-debug.log*
+**/yarn-error.log*
+*.log
+
+# Cobertura de tests
+**/coverage/
+
+# Archivos del sistema operativo
+.DS_Store
+Thumbs.db
+
+# Editores
+.vscode/
+.idea/
+
+# Imágenes subidas desde el panel de administración
+backend/uploads/
