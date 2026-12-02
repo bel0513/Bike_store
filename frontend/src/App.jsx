@@ -10,6 +10,7 @@ import ProductPage from './pages/ProductPage';
 import { AboutPage, ContactPage, MaintenancePage } from './pages/InfoPages';
 import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
+import GoogleAuthCallback from './pages/GoogleAuthCallback';
 import CartPage from './pages/CartPage';
 import CheckoutPage from './pages/CheckoutPage';
 import OrderPage from './pages/OrderPage';
@@ -31,6 +32,7 @@ export default function App() {
       <Route path="mantenimiento" element={<MaintenancePage />} />
       <Route path="login" element={<LoginPage />} />
       <Route path="registro" element={<SignupPage />} />
+      <Route path="auth/google/callback" element={<GoogleAuthCallback />} />
       <Route path="carrito" element={<CartPage />} />
       <Route path="checkout" element={<ProtectedRoute requiredRole="cliente" />}>
         <Route index element={<CheckoutPage />} />

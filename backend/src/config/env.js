@@ -10,6 +10,10 @@ for (const name of required) {
 module.exports = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: Number(process.env.PORT || 3000),
+  frontend: {
+    url: process.env.FRONTEND_URL || 'http://localhost:5173'
+  },
+  sessionSecret: process.env.SESSION_SECRET || 'bike-go-session-secret-change-in-production',
   db: {
     host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT || 3306),
@@ -25,5 +29,10 @@ module.exports = {
     name: process.env.ADMIN_NAME,
     email: process.env.ADMIN_EMAIL,
     password: process.env.ADMIN_PASSWORD
+  },
+  google: {
+    clientId: process.env.GOOGLE_CLIENT_ID,
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+    callbackUrl: process.env.GOOGLE_CALLBACK_URL || 'http://localhost:3000/api/auth/google/callback'
   }
 };
