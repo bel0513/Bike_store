@@ -34,3 +34,7 @@ Thumbs.db
 
 # Imágenes subidas desde el panel de administración
 backend/uploads/
+
+# Cloudflare Workers
+.wrangler/
+.dev.vars

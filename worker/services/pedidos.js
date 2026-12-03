@@ -1,0 +1,271 @@
+import { AppError } from '../lib/http.js';
+import {
+  positiveId, requiredString, optionalString, nonNegativeInteger,
+  moneyToCents, centsToSql, dbMoneyToCents, moneyOut
+} from '../lib/validation.js';
+
+const ESTADO_PENDIENTE = 'pendiente';
+const ESTADO_PAGADO = 'pagado';
+const ESTADO_CANCELADO = 'cancelado';
+const METODOS_PAGO_SIMULADO = new Map([
+  ['nequi', 'Nequi (simulado)'],
+  ['pse', 'PSE (simulado)'],
+  ['bancolombia', 'Bancolombia (simulado)'],
+  ['visa', 'Visa (simulado)'],
+  ['mastercard', 'Mastercard (simulado)'],
+  ['paypal', 'PayPal (simulado)'],
+  ['paypak', 'PayPak (simulado)'],
+  ['otro', 'Otro método (simulado)']
+]);
+
+const PEDIDO_COLUMNS = 'id_pedido, id_cliente, numero_orden, subtotal, total, departamento_envio, ciudad_envio, telefono_envio, estado';
+const pedidoOut = (row) => ({ ...row, subtotal: moneyOut(row.subtotal), total: moneyOut(row.total) });
+
+function normalizeItems(items) {
+  if (!Array.isArray(items) || items.length < 1 || items.length > 50) {
+    throw new AppError('items debe contener entre 1 y 50 artículos', 400);
+  }
+  const lines = new Map();
+  const totalsByArticle = new Map();
+  for (const item of items) {
+    const id_articulo = positiveId(item?.id_articulo, 'items[].id_articulo');
+    const cantidad = nonNegativeInteger(item?.cantidad, 'items[].cantidad', { min: 1, max: 10000 });
+    const color_seleccionado = optionalString(item?.color_seleccionado, 'items[].color_seleccionado', 80);
+    const talla_seleccionada = optionalString(item?.talla_seleccionada, 'items[].talla_seleccionada', 20);
+    const articleTotal = (totalsByArticle.get(id_articulo) || 0) + cantidad;
+    if (articleTotal > 10000) throw new AppError('La cantidad máxima por artículo es 10000', 400);
+    totalsByArticle.set(id_articulo, articleTotal);
+    const key = `${id_articulo}\u0000${color_seleccionado || ''}\u0000${talla_seleccionada || ''}`;
+    const current = lines.get(key);
+    if (current) current.cantidad += cantidad;
+    else lines.set(key, { id_articulo, cantidad, color_seleccionado, talla_seleccionada });
+  }
+  return [...lines.values()];
+}
+
+function splitOptions(value) {
+  if (typeof value !== 'string') return [];
+  return [...new Set(value.split(/[,;\n]/).map((o) => o.trim()).filter(Boolean))];
+}
+
+function validatedVariant(line, article) {
+  const colors = splitOptions(article.colores_disponibles);
+  const configuredSizes = splitOptions(article.tallas_disponibles);
+  const sizes = configuredSizes.length ? configuredSizes : (article.talla ? [String(article.talla).trim()] : []);
+  let color = line.color_seleccionado;
+  let size = line.talla_seleccionada;
+  const same = (a, b) => a.toLocaleLowerCase('es') === b.toLocaleLowerCase('es');
+
+  if (colors.length) {
+    if (!color) throw new AppError(`Selecciona un color para: ${article.nombre}`, 400);
+    const match = colors.find((o) => same(o, color));
+    if (!match) throw new AppError(`El color seleccionado no está disponible para: ${article.nombre}`, 400);
+    color = match;
+  } else if (color) {
+    throw new AppError(`Este artículo no tiene colores configurados: ${article.nombre}`, 400);
+  }
+
+  if (sizes.length) {
+    if (!size) throw new AppError(`Selecciona una talla para: ${article.nombre}`, 400);
+    const match = sizes.find((o) => same(o, size));
+    if (!match) throw new AppError(`La talla seleccionada no está disponible para: ${article.nombre}`, 400);
+    size = match;
+  } else if (size) {
+    throw new AppError(`Este artículo no tiene tallas configuradas: ${article.nombre}`, 400);
+  }
+  return { color_seleccionado: color || null, talla_seleccionada: size || null };
+}
+
+function orderNumber() {
+  const rand = [...crypto.getRandomValues(new Uint8Array(4))].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+  return `ORD-${new Date().toISOString().slice(0, 10).replaceAll('-', '')}-${rand}`;
+}
+
+export async function listPedidos(env, user) {
+  const stmt = user.tipo_usuario === 'administrador'
+    ? env.DB.prepare(`SELECT ${PEDIDO_COLUMNS} FROM pedido ORDER BY id_pedido DESC`)
+    : env.DB.prepare(`SELECT ${PEDIDO_COLUMNS} FROM pedido WHERE id_cliente = ? ORDER BY id_pedido DESC`).bind(user.id);
+  const { results } = await stmt.all();
+  return results.map(pedidoOut);
+}
+
+export async function getPedido(env, value, user) {
+  const id = positiveId(value, 'id_pedido');
+  const admin = user.tipo_usuario === 'administrador';
+  const row = await (admin
+    ? env.DB.prepare(`SELECT ${PEDIDO_COLUMNS} FROM pedido WHERE id_pedido = ? LIMIT 1`).bind(id)
+    : env.DB.prepare(`SELECT ${PEDIDO_COLUMNS} FROM pedido WHERE id_pedido = ? AND id_cliente = ? LIMIT 1`).bind(id, user.id)
+  ).first();
+  if (!row) throw new AppError('Pedido no encontrado', 404);
+  const items = await env.DB.prepare(
+    'SELECT id_detalle_pedido, id_articulo, nombre_producto, cantidad, precio_unitario, subtotal, color_seleccionado, talla_seleccionada FROM detalle_pedido WHERE id_pedido = ? ORDER BY id_detalle_pedido'
+  ).bind(id).all();
+  const payment = await env.DB.prepare('SELECT metodo_pago, referencia_transaccion FROM pago WHERE id_pedido = ? LIMIT 1').bind(id).first();
+  return {
+    ...pedidoOut(row),
+    articulos: items.results.map((i) => ({ ...i, precio_unitario: moneyOut(i.precio_unitario), subtotal: moneyOut(i.subtotal) })),
+    pago: payment || null,
+    pago_simulado: Boolean(payment?.referencia_transaccion?.startsWith('SIMULADO-'))
+  };
+}
+
+export async function createPedido(env, input = {}, user) {
+  if (user.tipo_usuario !== 'cliente') throw new AppError('Solo una cuenta de cliente puede crear pedidos', 403);
+  const id_cliente = positiveId(user.id, 'id_cliente');
+  const departamento = requiredString(input.departamento_envio, 'departamento_envio', 100);
+  const ciudad = requiredString(input.ciudad_envio, 'ciudad_envio', 100);
+  const telefonoBody = optionalString(input.telefono_envio, 'telefono_envio', 30);
+  const methodKey = optionalString(input.metodo_pago_simulado, 'metodo_pago_simulado', 30)?.toLocaleLowerCase('es') || null;
+  if (methodKey && !METODOS_PAGO_SIMULADO.has(methodKey)) {
+    throw new AppError('metodo_pago_simulado debe ser una opción permitida de demostración', 400);
+  }
+  const simulatedMethod = methodKey ? METODOS_PAGO_SIMULADO.get(methodKey) : null;
+  const items = normalizeItems(input.items);
+  const ids = [...new Set(items.map((i) => i.id_articulo))].sort((a, b) => a - b);
+
+  const client = await env.DB.prepare('SELECT id_cliente FROM cliente WHERE id_cliente = ?').bind(id_cliente).first();
+  if (!client) throw new AppError('Cliente no encontrado', 404);
+  let telefono = telefonoBody;
+  if (!telefono) {
+    const phone = await env.DB.prepare('SELECT telefono FROM telefono WHERE id_cliente = ? LIMIT 1').bind(id_cliente).first();
+    telefono = phone?.telefono || null;
+  }
+
+  const placeholders = ids.map(() => '?').join(', ');
+  const { results: articleRows } = await env.DB.prepare(
+    `SELECT id_articulo, nombre, precio, unidades_disponibles, talla, colores_disponibles, tallas_disponibles FROM articulo WHERE id_articulo IN (${placeholders}) AND activo = 1 ORDER BY id_articulo`
+  ).bind(...ids).all();
+  const articles = new Map(articleRows.map((r) => [Number(r.id_articulo), r]));
+  if (articles.size !== ids.length) throw new AppError('Uno o más artículos no existen', 404);
+
+  const requestedByArticle = new Map();
+  for (const item of items) requestedByArticle.set(item.id_articulo, (requestedByArticle.get(item.id_articulo) || 0) + item.cantidad);
+
+  let totalCents = 0;
+  const lines = items.map((item) => {
+    const article = articles.get(item.id_articulo);
+    const stock = Number(article.unidades_disponibles);
+    if (!Number.isSafeInteger(stock) || stock < requestedByArticle.get(item.id_articulo)) {
+      throw new AppError(`Existencias insuficientes para: ${article.nombre}`, 409);
+    }
+    const variant = validatedVariant(item, article);
+    const priceCents = dbMoneyToCents(article.precio);
+    const subtotalCents = priceCents * item.cantidad;
+    totalCents += subtotalCents;
+    if (!Number.isSafeInteger(totalCents)) throw new AppError('El total calculado es demasiado alto', 400);
+    return {
+      id_articulo: item.id_articulo,
+      nombre_producto: article.nombre,
+      cantidad: item.cantidad,
+      color_seleccionado: variant.color_seleccionado,
+      talla_seleccionada: variant.talla_seleccionada,
+      precio_unitario: centsToSql(priceCents),
+      subtotal: centsToSql(subtotalCents)
+    };
+  });
+
+  const total = centsToSql(totalCents);
+  const numero_orden = orderNumber();
+  const estado = simulatedMethod ? ESTADO_PAGADO : ESTADO_PENDIENTE;
+
+  // D1 no tiene transacciones interactivas: batch() ejecuta todo de forma atómica.
+  // Si alguna reserva de stock deja unidades < 0, el CHECK de la tabla falla y se revierte todo.
+  const statements = [
+    env.DB.prepare('INSERT INTO pedido (id_cliente, numero_orden, subtotal, total, departamento_envio, ciudad_envio, telefono_envio, estado) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id_cliente, numero_orden, Number(total), Number(total), departamento, ciudad, telefono, estado)
+  ];
+  for (const line of lines) {
+    statements.push(
+      env.DB.prepare('INSERT INTO detalle_pedido (id_pedido, id_articulo, nombre_producto, cantidad, precio_unitario, subtotal, color_seleccionado, talla_seleccionada) VALUES ((SELECT id_pedido FROM pedido WHERE numero_orden = ?), ?, ?, ?, ?, ?, ?, ?)')
+        .bind(numero_orden, line.id_articulo, line.nombre_producto, line.cantidad, Number(line.precio_unitario), Number(line.subtotal), line.color_seleccionado, line.talla_seleccionada),
+      env.DB.prepare('UPDATE articulo SET unidades_disponibles = unidades_disponibles - ?, fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_articulo = ?')
+        .bind(line.cantidad, line.id_articulo)
+    );
+  }
+  if (simulatedMethod) {
+    statements.push(
+      env.DB.prepare('INSERT INTO pago (id_pedido, importe, metodo_pago, referencia_transaccion) VALUES ((SELECT id_pedido FROM pedido WHERE numero_orden = ?), ?, ?, ?)')
+        .bind(numero_orden, Number(total), simulatedMethod, `SIMULADO-${numero_orden}`)
+    );
+  }
+
+  let results;
+  try {
+    results = await env.DB.batch(statements);
+  } catch (error) {
+    if (/chk_articulo_stock|CHECK constraint failed/i.test(String(error?.message))) {
+      throw new AppError('Existencias insuficientes: otro pedido reservó el stock antes que el tuyo', 409);
+    }
+    throw error;
+  }
+
+  return {
+    id_pedido: results[0].meta.last_row_id,
+    numero_orden,
+    subtotal: total,
+    total,
+    departamento_envio: departamento,
+    ciudad_envio: ciudad,
+    telefono_envio: telefono,
+    estado,
+    pago: simulatedMethod ? { metodo_pago: simulatedMethod, referencia_transaccion: `SIMULADO-${numero_orden}` } : null,
+    pago_simulado: Boolean(simulatedMethod),
+    articulos: lines
+  };
+}
+
+export async function cancelPedido(env, value, user) {
+  const id_pedido = positiveId(value, 'id_pedido');
+  const isAdmin = user.tipo_usuario === 'administrador';
+  const order = await (isAdmin
+    ? env.DB.prepare('SELECT id_pedido, id_cliente, estado FROM pedido WHERE id_pedido = ?').bind(id_pedido)
+    : env.DB.prepare('SELECT id_pedido, id_cliente, estado FROM pedido WHERE id_pedido = ? AND id_cliente = ?').bind(id_pedido, user.id)
+  ).first();
+  if (!order) throw new AppError('Pedido no encontrado', 404);
+  if (order.estado === ESTADO_CANCELADO) throw new AppError('El pedido ya fue cancelado', 409);
+  if (order.estado !== ESTADO_PENDIENTE) throw new AppError('Solo se pueden cancelar pedidos pendientes', 409);
+
+  // Atómico: el stock solo se devuelve si el pedido sigue pendiente en el momento de ejecutar.
+  await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE articulo
+          SET unidades_disponibles = unidades_disponibles + (SELECT COALESCE(SUM(d.cantidad), 0) FROM detalle_pedido d WHERE d.id_pedido = ? AND d.id_articulo = articulo.id_articulo),
+              fecha_actualizacion = CURRENT_TIMESTAMP
+        WHERE id_articulo IN (SELECT id_articulo FROM detalle_pedido WHERE id_pedido = ?)
+          AND (SELECT estado FROM pedido WHERE id_pedido = ?) = 'pendiente'`
+    ).bind(id_pedido, id_pedido, id_pedido),
+    env.DB.prepare('UPDATE pedido SET estado = ? WHERE id_pedido = ? AND estado = ?').bind(ESTADO_CANCELADO, id_pedido, ESTADO_PENDIENTE)
+  ]);
+  return { id_pedido, estado: ESTADO_CANCELADO, stock_restaurado: true };
+}
+
+export async function confirmarPago(env, value, input = {}) {
+  const id_pedido = positiveId(value, 'id_pedido');
+  const metodo_pago = requiredString(input.metodo_pago, 'metodo_pago', 80);
+  const referencia = optionalString(input.referencia_transaccion, 'referencia_transaccion', 150);
+  const importeCents = moneyToCents(input.importe, 'importe', { allowZero: true });
+
+  const order = await env.DB.prepare('SELECT id_pedido, total, estado FROM pedido WHERE id_pedido = ?').bind(id_pedido).first();
+  if (!order) throw new AppError('Pedido no encontrado', 404);
+  if (order.estado !== ESTADO_PENDIENTE) throw new AppError('Solo se puede registrar el pago de un pedido pendiente', 409);
+  if (importeCents !== dbMoneyToCents(order.total)) throw new AppError('El importe debe coincidir con el total del pedido', 400);
+  const existing = await env.DB.prepare('SELECT id_pago FROM pago WHERE id_pedido = ? LIMIT 1').bind(id_pedido).first();
+  if (existing) throw new AppError('El pedido ya tiene un pago registrado', 409);
+
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO pago (id_pedido, importe, metodo_pago, referencia_transaccion)
+       SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM pedido WHERE id_pedido = ? AND estado = 'pendiente')`
+    ).bind(id_pedido, Number(centsToSql(importeCents)), metodo_pago, referencia, id_pedido),
+    env.DB.prepare('UPDATE pedido SET estado = ? WHERE id_pedido = ? AND estado = ?').bind(ESTADO_PAGADO, id_pedido, ESTADO_PENDIENTE)
+  ]);
+  if (!results[0].meta.changes) throw new AppError('Solo se puede registrar el pago de un pedido pendiente', 409);
+  return {
+    id_pago: results[0].meta.last_row_id,
+    id_pedido,
+    importe: centsToSql(importeCents),
+    metodo_pago,
+    referencia_transaccion: referencia,
+    estado_pedido: ESTADO_PAGADO
+  };
+}
