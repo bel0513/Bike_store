@@ -12,6 +12,6 @@
     }
   ],
   "vars": {
-    "FRONTEND_ORIGIN": "REEMPLAZAR_CON_LA_URL_PUBLICA_DEL_FRONTEND"
+    "FRONTEND_ORIGIN": "http://localhost:5173"
   }
 }
