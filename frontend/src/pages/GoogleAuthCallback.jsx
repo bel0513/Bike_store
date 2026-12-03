@@ -25,7 +25,7 @@ export default function GoogleAuthCallback() {
       try {
         let user;
         try {
-          user = JSON.parse(decodeURIComponent(userParam));
+          user = JSON.parse(userParam);
         } catch {
           throw new Error('Datos de usuario inválidos');
         }

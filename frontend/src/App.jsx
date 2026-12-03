@@ -32,6 +32,7 @@ export default function App() {
       <Route path="mantenimiento" element={<MaintenancePage />} />
       <Route path="login" element={<LoginPage />} />
       <Route path="registro" element={<SignupPage />} />
+      <Route path="google-callback" element={<GoogleAuthCallback />} />
       <Route path="auth/google/callback" element={<GoogleAuthCallback />} />
       <Route path="carrito" element={<CartPage />} />
       <Route path="checkout" element={<ProtectedRoute requiredRole="cliente" />}>

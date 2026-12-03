@@ -85,7 +85,7 @@ export async function googleCallback(env, request) {
 
     const user = { ...publicUser(row, 'cliente'), avatar_url: row.avatar_url || avatar };
     const token = await createToken({ ...row, tipo_usuario: 'cliente' }, env, nuevo ? { nuevo: true } : {});
-    const target = new URL(`${frontendUrl(env, url)}/auth/google/callback`);
+    const target = new URL(`${frontendUrl(env, url)}/google-callback`);
     target.searchParams.set('token', token);
     target.searchParams.set('user', JSON.stringify(user));
     return redirect(target.toString(), clear);
