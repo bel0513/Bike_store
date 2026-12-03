@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bikego-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-02",
+  "compatibility_flags": [],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bikestore",
+      "database_id": "REEMPLAZAR_CON_EL_ID_DE_TU_D1"
+    }
+  ],
+  "vars": {
+    "FRONTEND_ORIGIN": "REEMPLAZAR_CON_LA_URL_PUBLICA_DEL_FRONTEND"
+  }
+}
