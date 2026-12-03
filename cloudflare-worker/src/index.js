@@ -289,7 +289,7 @@ async function handle(request, env) {
     // D1 batch is atomic. A DB trigger rejects negative stock and rolls back the complete batch.
     for (const line of orderLines) {
       statements.push(env.DB.prepare("INSERT INTO detalle_pedido (id_pedido,id_articulo,nombre_producto,cantidad,precio_unitario,subtotal,color_seleccionado,talla_seleccionada) VALUES ((SELECT id_pedido FROM pedido WHERE numero_orden=?),?,?,?,?,?,?,?)").bind(orderNumber,line.id_articulo,line.nombre_producto,line.cantidad,line.precio_unitario,line.subtotal,line.color_seleccionado,line.talla_seleccionada));
-      statements.push(env.DB.prepare("UPDATE articulo SET unidades_disponibles=unidades_disponibles-?,fecha_actualizacion=CURRENT_TIMESTAMP WHERE id_articulo=? AND unidades_disponibles>=?").bind(line.cantidad,line.id_articulo,line.cantidad));
+      statements.push(env.DB.prepare("UPDATE articulo SET unidades_disponibles=unidades_disponibles-?,fecha_actualizacion=CURRENT_TIMESTAMP WHERE id_articulo=?").bind(line.cantidad,line.id_articulo));
     }
     if (methodKey) {
       statements.push(env.DB.prepare("INSERT INTO pago (id_pedido,importe,metodo_pago,referencia_transaccion) SELECT id_pedido,?,?,? FROM pedido WHERE numero_orden=?").bind(total,methods[methodKey],"SIMULADO-"+orderNumber,orderNumber));
@@ -308,10 +308,9 @@ async function handle(request, env) {
       : await env.DB.prepare("SELECT * FROM pedido WHERE id_pedido=? AND id_cliente=?").bind(id,auth.id).first();
     if (!order) return fail("Pedido no encontrado",404);
     if (order.estado !== "pendiente") return fail("Solo se pueden cancelar pedidos pendientes",409);
-    const { results: lines } = await env.DB.prepare("SELECT id_articulo,cantidad FROM detalle_pedido WHERE id_pedido=?").bind(id).all();
-    const stmts = lines.map(line=>env.DB.prepare("UPDATE articulo SET unidades_disponibles=unidades_disponibles+?,fecha_actualizacion=CURRENT_TIMESTAMP WHERE id_articulo=?").bind(line.cantidad,line.id_articulo));
-    stmts.push(env.DB.prepare("UPDATE pedido SET estado='cancelado' WHERE id_pedido=? AND estado='pendiente'").bind(id));
-    await env.DB.batch(stmts);
+    // El trigger trg_pedido_devolver_stock restaura las existencias una sola vez
+    // cuando el pedido cambia de pendiente a cancelado.
+    await env.DB.prepare("UPDATE pedido SET estado='cancelado' WHERE id_pedido=? AND estado='pendiente'").bind(id).run();
     return response({ ok:true,data:{id_pedido:id,estado:"cancelado",stock_restaurado:true} });
   }
 
