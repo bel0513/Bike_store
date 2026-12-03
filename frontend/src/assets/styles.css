@@ -1118,3 +1118,6 @@ img { display: block; max-width: 100%; }
 }
 
 .about-team-intro { margin: 0 0 14px; max-width: 70ch; color: #5c5870; font-size: 13px; line-height: 1.6; }
+
+.auth-forgot { display: block; margin: -4px 0 2px; text-align: right; color: var(--violet); font-size: 10px; font-weight: 700; }
+.auth-forgot:hover { text-decoration: underline; }

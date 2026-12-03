@@ -46,6 +46,19 @@ npx wrangler r2 bucket create bikego-imagenes
 Descomenta el bloque `r2_buckets` en `wrangler.jsonc` y vuelve a desplegar.
 Sin R2, todo funciona salvo subir fotos propias (se usan las fotos por categoría).
 
+## 7. Recuperar contraseña (correo)
+Aplica la migración nueva (crea la tabla `password_reset`):
+```bash
+npx wrangler d1 migrations apply bikestore --remote
+```
+El envío usa [Resend](https://resend.com) (plan gratuito). Crea una API key y guárdala como Secret `RESEND_API_KEY`.
+Opcional: variable `MAIL_FROM`, por ejemplo `BikeGo <no-responder@tudominio.com>`.
+
+**Limitación importante:** sin un dominio propio verificado en Resend, solo puedes enviar desde
+`onboarding@resend.dev` y **únicamente a tu propio correo**. Para que cualquier cliente reciba el enlace
+necesitas un dominio propio (no sirve `workers.dev`) verificado en Resend.
+Sin `RESEND_API_KEY` la API responde igual, pero no se envía nada.
+
 ## Probar en tu PC
 Crea `.dev.vars` (no se sube a git) con `JWT_SECRET=...`, `ADMIN_NAME=...`, `ADMIN_EMAIL=...`, `ADMIN_PASSWORD=...` y ejecuta:
 ```bash
@@ -53,6 +66,7 @@ npm run build
 npm run db:migrate:local
 npm run dev
 ```
+En local, sin `RESEND_API_KEY`, el enlace de recuperación se imprime en la consola de wrangler.
 
 ## Diferencias respecto a la API Express
 - Contraseñas con PBKDF2 (WebCrypto) en vez de bcrypt, que no funciona en Workers.
