@@ -43,4 +43,13 @@ async function confirmPayment(req, res, next) {
   }
 }
 
-module.exports = { list, getById, create, cancel, confirmPayment };
+async function pagarSimulado(req, res, next) {
+  try {
+    const result = await pedidosService.pagarPedidoSimulado(req.params.id, req.body, req.user);
+    return res.json({ ok: true, message: 'Pago simulado procesado', data: result });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+module.exports = { list, getById, create, cancel, confirmPayment, pagarSimulado };

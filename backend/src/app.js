@@ -1,12 +1,14 @@
 const express = require('express');
 const cors = require('cors');
 const session = require('express-session');
-const passport = require('./services/oauth.service');
+const { passport } = require('./services/oauth.service');
 const pool = require('./config/db');
 const authRoutes = require('./routes/auth.routes');
 const articulosRoutes = require('./routes/articulos.routes');
 const pedidosRoutes = require('./routes/pedidos.routes');
 const usuariosRoutes = require('./routes/usuarios.routes');
+const dashboardRoutes = require('./routes/dashboard.routes');
+const reportsRoutes = require('./routes/reports.routes');
 const oauthRoutes = require('./routes/oauth.routes');
 const oauthVerifyRoutes = require('./routes/oauth-verify.routes');
 const { UPLOAD_ROOT } = require('./utils/image-upload');
@@ -62,6 +64,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/articulos', articulosRoutes);
 app.use('/api/pedidos', pedidosRoutes);
 app.use('/api/usuarios', usuariosRoutes);
+app.use('/api/admin/dashboard', dashboardRoutes);
+app.use('/api/admin/reportes', reportsRoutes);
 app.use('/auth', oauthRoutes);        // OAuth en /auth (no /api/auth)
 app.use('/api/auth', oauthVerifyRoutes); // Verificación POST de token Google
 

@@ -30,6 +30,7 @@ function loadCart() {
 
 export function CartProvider({ children }) {
   const [items, setItems] = useState(loadCart);
+  const [confirmRemove, setConfirmRemove] = useState(null); // { cart_key, onConfirm }
 
   useEffect(() => {
     safeStorage.setItem(STORAGE_KEY, JSON.stringify(items));
@@ -64,12 +65,17 @@ export function CartProvider({ children }) {
     });
   }
 
-  function setQuantity(cartKey, quantity) {
+  function setQuantity(cartKey, quantity, onConfirm) {
     const amount = Math.max(0, Math.floor(Number(quantity) || 0));
     setItems((current) => {
       const selected = current.find((item) => item.cart_key === cartKey);
       if (!selected) return current;
-      if (amount === 0) return current.filter((item) => item.cart_key !== cartKey);
+      if (amount === 0) {
+        if (onConfirm) {
+          setConfirmRemove({ cartKey, onConfirm });
+        }
+        return current;
+      }
       const otherQuantity = current
         .filter((item) => Number(item.id_articulo) === Number(selected.id_articulo) && item.cart_key !== cartKey)
         .reduce((sum, item) => sum + Number(item.cantidad || 0), 0);
@@ -78,6 +84,17 @@ export function CartProvider({ children }) {
         ? { ...item, cantidad: Math.min(amount, maxForLine) }
         : item);
     });
+  }
+
+  function confirmRemoveItem() {
+    if (!confirmRemove) return;
+    setItems((current) => current.filter((item) => item.cart_key !== confirmRemove.cartKey));
+    confirmRemove.onConfirm?.();
+    setConfirmRemove(null);
+  }
+
+  function cancelRemoveItem() {
+    setConfirmRemove(null);
   }
 
   function removeItem(cartKey) {
@@ -90,7 +107,7 @@ export function CartProvider({ children }) {
 
   const itemCount = items.reduce((sum, item) => sum + Number(item.cantidad || 0), 0);
   const total = items.reduce((sum, item) => sum + Number(item.precio || 0) * Number(item.cantidad || 0), 0);
-  const value = useMemo(() => ({ items, itemCount, total, addItem, setQuantity, removeItem, clearCart }), [items, itemCount, total]);
+  const value = useMemo(() => ({ items, itemCount, total, addItem, setQuantity, removeItem, clearCart, confirmRemove, confirmRemoveItem, cancelRemoveItem }), [items, itemCount, total, confirmRemove]);
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
 

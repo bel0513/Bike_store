@@ -15,12 +15,9 @@ export function login(data) {
 }
 
 export function googleLogin(token, user) {
-  // Enviar el token y usuario desde el callback de Google al backend para validar
   return api('/auth/google/verify', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ token, user })
   });
 }
@@ -33,5 +30,26 @@ export function updateProfile(data) {
   return api('/auth/me', {
     method: 'PUT',
     body: JSON.stringify(data)
+  });
+}
+
+export function forgotPassword(email) {
+  return api('/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email })
+  });
+}
+
+export function updatePassword(currentPassword, newPassword) {
+  return api('/auth/me/password', {
+    method: 'PUT',
+    body: JSON.stringify({ currentPassword, newPassword })
+  });
+}
+
+export function resetPassword(token, password) {
+  return api('/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({ token, password })
   });
 }

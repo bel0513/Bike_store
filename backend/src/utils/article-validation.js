@@ -26,7 +26,6 @@ function normalizeOptionList(value, field, maxOptionLength) {
   return options.length ? options.join(', ') : null;
 }
 
-// Mensajes claros para datos erróneos (HU: precio <= 0 o stock negativo se rechazan).
 function rejectInvalidNumbers(input) {
   const hasValue = (v) => (typeof v === 'number' || typeof v === 'string') && String(v).trim() !== '';
   if (hasValue(input.precio) && Number.isFinite(Number(input.precio)) && Number(input.precio) <= 0) {
@@ -39,8 +38,8 @@ function rejectInvalidNumbers(input) {
 
 function validateArticle(input = {}) {
   rejectInvalidNumbers(input);
-  const nombre = requiredString(input.nombre, 'nombre', 150);
-  const descripcion = optionalString(input.descripcion, 'descripcion', 10000);
+  const nombre = requiredString(input.nombre, 'nombre', 100);
+  const descripcion = optionalString(input.descripcion, 'descripcion', 500);
   const categoria = requiredString(input.categoria, 'categoria', 30).toLocaleLowerCase('es');
   if (!CATEGORIAS_ARTICULO.has(categoria)) {
     throw new AppError(`categoria debe ser una de: ${[...CATEGORIAS_ARTICULO].join(', ')}`, 400);
@@ -50,11 +49,9 @@ function validateArticle(input = {}) {
   const colores_disponibles = normalizeOptionList(input.colores_disponibles, 'colores_disponibles', 80);
   const tallas_disponibles = normalizeOptionList(input.tallas_disponibles, 'tallas_disponibles', 20);
   const precio = centsToSql(moneyToCents(input.precio, 'precio'));
-  const unidades_disponibles = nonNegativeInteger(input.unidades_disponibles, 'unidades_disponibles', {
-    min: 0,
-    max: 4_294_967_295
-  });
-  return { nombre, descripcion, categoria, marca, talla, colores_disponibles, tallas_disponibles, precio, unidades_disponibles };
+  const unidades_disponibles = nonNegativeInteger(input.unidades_disponibles, 'unidades_disponibles', { min: 0, max: 4294967295 });
+  const activo = input.activo !== undefined ? (input.activo ? 1 : 0) : 1;
+  return { nombre, descripcion, categoria, marca, talla, colores_disponibles, tallas_disponibles, precio, unidades_disponibles, activo };
 }
 
 module.exports = { CATEGORIAS_ARTICULO, validateArticle, normalizeOptionList };

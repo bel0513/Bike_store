@@ -27,4 +27,40 @@ async function me(req, res, next) {
   }
 }
 
-module.exports = { register, login, me };
+async function updateProfile(req, res, next) {
+  try {
+    const user = await authService.updateProfile(req.user, req.body);
+    return res.json({ ok: true, message: 'Perfil actualizado con éxito', user });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function forgotPassword(req, res, next) {
+  try {
+    const result = await authService.forgotPassword(req.body);
+    return res.json({ ok: true, message: result.message });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function resetPassword(req, res, next) {
+  try {
+    const result = await authService.resetPassword(req.body);
+    return res.json({ ok: true, message: result.message });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function updatePassword(req, res, next) {
+  try {
+    const result = await authService.updatePassword(req.user, req.body.currentPassword, req.body.newPassword);
+    return res.json({ ok: true, message: result.message || 'Contraseña actualizada correctamente' });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+module.exports = { register, login, me, updateProfile, forgotPassword, resetPassword, updatePassword };

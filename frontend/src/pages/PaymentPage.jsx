@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, ArrowLeft, LockKeyhole } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CreditCard, LockKeyhole, XCircle } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { getPedido, payPedidoSimulado } from '../services/pedidos.service';
 import { formatCOP } from '../utils/catalog';
@@ -24,6 +24,10 @@ export default function PaymentPage() {
   const [method, setMethod] = useState('nequi');
   const [error, setError] = useState('');
   const [paying, setPaying] = useState(false);
+  const [showCardFields, setShowCardFields] = useState(false);
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvc, setCardCvc] = useState('');
 
   useEffect(() => {
     if (order?.articulos) return;
@@ -36,6 +40,19 @@ export default function PaymentPage() {
 
   const lines = order.articulos || [];
 
+  function formatCardNumber(value) {
+    const digits = value.replace(/\D/g, '').slice(0, 16);
+    return digits.replace(/(.{4})/g, '$1 ').trim();
+  }
+  function formatExpiry(value) {
+    const digits = value.replace(/\D/g, '').slice(0, 4);
+    if (digits.length >= 3) return digits.slice(0, 2) + '/' + digits.slice(2);
+    return digits;
+  }
+  function formatCvc(value) {
+    return value.replace(/\D/g, '').slice(0, 3);
+  }
+
   async function pay(event) {
     event.preventDefault();
     setError(''); setPaying(true);
@@ -44,6 +61,14 @@ export default function PaymentPage() {
       navigate(`/pedido/${paid.id_pedido}`, { state: { order: paid }, replace: true });
     } catch (err) { setError(err.message); }
     finally { setPaying(false); }
+  }
+
+  function handleReject() {
+    setError('La simulación de pago fue rechazada. Intente nuevamente');
+  }
+
+  function handleCancel() {
+    navigate(`/pedido/${order.id_pedido}`, { replace: true });
   }
 
   return <main className="page-width checkout-page">
@@ -55,10 +80,33 @@ export default function PaymentPage() {
         <fieldset className="simulated-payment-fieldset">
           <legend>Elige un método para la simulación</legend>
           <p className="simulated-payment-warning"><LockKeyhole size={14} /> Pago simulado: no se hace ningún cobro y nunca ingreses datos reales de tarjeta o cuenta.</p>
-          <div className="simulated-payment-options">{SIMULATED_PAYMENT_METHODS.map((item) => <label className={method === item.value ? 'selected' : ''} key={item.value}><input type="radio" name="metodo_pago_simulado" value={item.value} checked={method === item.value} onChange={() => setMethod(item.value)} /><span className="payment-method-mark">{item.mark}</span><b>{item.label}</b></label>)}</div>
-          <small className="simulated-payment-hint">Solo registramos el nombre del método elegido y una referencia que dice “SIMULADO”. Esta pantalla no pide número, vencimiento ni CVV.</small>
+          <div className="simulated-payment-options">{SIMULATED_PAYMENT_METHODS.map((item) => <label className={method === item.value ? 'selected' : ''} key={item.value}><input type="radio" name="metodo_pago_simulado" value={item.value} checked={method === item.value} onChange={() => { setMethod(item.value); setShowCardFields(['visa','mastercard','paypal'].includes(item.value)); }} /><span className="payment-method-mark">{item.mark}</span><b>{item.label}</b></label>)}</div>
+          <small className="simulated-payment-hint">Solo registramos el nombre del método elegido y una referencia que dice "SIMULADO". Esta pantalla no pide número, vencimiento ni CVV reales.</small>
         </fieldset>
-        <button className="button button-primary button-wide" type="submit" disabled={paying}>{paying ? 'Procesando…' : `Pagar ${formatCOP(order.total)} (simulado)`}</button>
+        
+        {showCardFields && (
+          <fieldset className="simulated-payment-fieldset" style={{ marginTop: 20 }}>
+            <legend>Datos de prueba (tarjeta simulada)</legend>
+            <p className="simulated-payment-warning"><LockKeyhole size={14} /> Ingresa cualquier número de prueba. No se valida ni almacena.</p>
+            <div style={{ display: 'grid', gap: 16 }}>
+              <label>Número de tarjeta (prueba)<input type="text" value={cardNumber} onChange={(e) => setCardNumber(formatCardNumber(e.target.value))} placeholder="4242 4242 4242 4242" maxLength={19} autoComplete="cc-number" /></label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                <label>Expiración (MM/AA)<input type="text" value={cardExpiry} onChange={(e) => setCardExpiry(formatExpiry(e.target.value))} placeholder="12/28" maxLength={5} autoComplete="cc-exp" /></label>
+                <label>CVC<input type="text" value={cardCvc} onChange={(e) => setCardCvc(formatCvc(e.target.value))} placeholder="123" maxLength={3} autoComplete="cc-csc" /></label>
+              </div>
+            </div>
+          </fieldset>
+        )}
+        
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 20 }}>
+          <button className="button button-primary button-wide" type="submit" disabled={paying}>{paying ? 'Procesando…' : `Pagar {formatCOP(order.total)} (simulado)`}</button>
+          <button type="button" className="button button-outline" onClick={handleReject} disabled={paying}>
+            <XCircle size={16} /> Simular rechazo
+          </button>
+          <button type="button" className="button" onClick={handleCancel} disabled={paying}>
+            Cancelar Transacción
+          </button>
+        </div>
         <p className="checkout-payment-note">Si prefieres pagar más tarde, tu pedido queda pendiente en <Link to="/mis-pedidos">Mis pedidos</Link> con las existencias reservadas.</p>
       </form>
       <aside className="cart-summary checkout-summary">

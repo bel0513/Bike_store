@@ -1,22 +1,38 @@
-import { useEffect, useState } from 'react';
-import { ArrowRight, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowRight, Minus, Plus, ShoppingBag, Trash2, AlertTriangle } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { formatCOP, imageForArticle, needsVariantSelection } from '../utils/catalog';
 import { getArticulos } from '../services/articulos.service';
 import { SHIPPING_COST } from '../utils/shipping';
 
+function ConfirmModal({ isOpen, onConfirm, onCancel, message }) {
+  if (!isOpen) return null;
+  return (
+    <div className="modal-overlay" onClick={onCancel}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <AlertTriangle size={32} className="modal-icon" />
+        <h3>{message}</h3>
+        <div className="modal-actions">
+          <button className="button" onClick={onCancel}>Cancelar</button>
+          <button className="button button-primary" onClick={onConfirm}>Sí, eliminar</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function RecommendationCard({ article, onAdd }) {
   const navigate = useNavigate();
   const hasOptions = needsVariantSelection(article);
   return <article className="cart-recommendation-card">
-    <Link to={`/articulo/${article.id_articulo}`} className="cart-recommendation-image"><img src={imageForArticle(article)} alt={article.nombre} loading="lazy" /></Link>
-    <div className="cart-recommendation-info"><Link to={`/articulo/${article.id_articulo}`}><h3>{article.nombre}</h3></Link><strong>{formatCOP(article.precio)}</strong><button type="button" onClick={() => hasOptions ? navigate(`/articulo/${article.id_articulo}`) : onAdd(article)}>{hasOptions ? 'Elegir opciones' : 'Agregar al carrito'}</button></div>
+    <Link to={`/producto/${article.id_articulo}`} className="cart-recommendation-image"><img src={imageForArticle(article)} alt={article.nombre} loading="lazy" /></Link>
+    <div className="cart-recommendation-info"><Link to={`/producto/${article.id_articulo}`}><h3>{article.nombre}</h3></Link><strong>{formatCOP(article.precio)}</strong><button type="button" onClick={() => hasOptions ? navigate(`/producto/${article.id_articulo}`) : onAdd(article)}>{hasOptions ? 'Elegir opciones' : 'Agregar al carrito'}</button></div>
   </article>;
 }
 
 export default function CartPage() {
-  const { items, total, setQuantity, removeItem, addItem, clearCart } = useCart();
+  const { items, total, setQuantity, removeItem, addItem, clearCart, confirmRemove, confirmRemoveItem, cancelRemoveItem } = useCart();
   function emptyCart() {
     if (window.confirm('¿Vaciar el carrito? Se quitarán todos los productos.')) clearCart();
   }
@@ -44,9 +60,13 @@ export default function CartPage() {
             const otherQuantity = items.filter((other) => Number(other.id_articulo) === Number(item.id_articulo) && other.cart_key !== item.cart_key).reduce((sum, other) => sum + Number(other.cantidad), 0);
             const maxForLine = Math.max(0, Number(item.unidades_disponibles || 0) - otherQuantity);
             return <article className="cart-item" key={item.cart_key}>
-              <Link to={`/articulo/${item.id_articulo}`} className="cart-item-image"><img src={imageForArticle(item, index)} alt={item.nombre} /></Link>
-              <div className="cart-item-copy"><Link to={`/articulo/${item.id_articulo}`}><h2>{item.nombre}</h2></Link><div className="cart-variant-info">{item.color_seleccionado && <span>Color: <b>{item.color_seleccionado}</b></span>}{item.talla_seleccionada && <span>Talla: <b>{item.talla_seleccionada}</b></span>}</div><small>{formatCOP(item.precio)} por unidad</small><span className="cart-available">{item.unidades_disponibles} unidades disponibles (compartidas)</span></div>
-              <div className="quantity-control"><button onClick={() => setQuantity(item.cart_key, item.cantidad - 1)} aria-label={`Disminuir cantidad de ${item.nombre}`}><Minus size={14} /></button><span>{item.cantidad}</span><button disabled={item.cantidad >= maxForLine} onClick={() => setQuantity(item.cart_key, item.cantidad + 1)} aria-label={`Aumentar cantidad de ${item.nombre}`}><Plus size={14} /></button></div>
+              <Link to={`/producto/${item.id_articulo}`} className="cart-item-image"><img src={imageForArticle(item, index)} alt={item.nombre} /></Link>
+              <div className="cart-item-copy"><Link to={`/producto/${item.id_articulo}`}><h2>{item.nombre}</h2></Link><div className="cart-variant-info">{item.color_seleccionado && <span>Color: <b>{item.color_seleccionado}</b></span>}{item.talla_seleccionada && <span>Talla: <b>{item.talla_seleccionada}</b></span>}</div><small>{formatCOP(item.precio)} por unidad</small><span className="cart-available">{item.unidades_disponibles} unidades disponibles (compartidas)</span></div>
+              <div className="quantity-control">
+                <button onClick={() => setQuantity(item.cart_key, item.cantidad - 1, confirmRemove && confirmRemove.cartKey === item.cart_key ? confirmRemoveItem : undefined)} aria-label={`Disminuir cantidad de ${item.nombre}`}><Minus size={14} /></button>
+                <span>{item.cantidad}</span>
+                <button disabled={item.cantidad >= maxForLine} onClick={() => setQuantity(item.cart_key, item.cantidad + 1)} aria-label={`Aumentar cantidad de ${item.nombre}`}><Plus size={14} /></button>
+              </div>
               <div className="cart-item-total"><strong>{formatCOP(Number(item.precio) * Number(item.cantidad))}</strong><button onClick={() => removeItem(item.cart_key)} aria-label={`Quitar ${item.nombre}${item.color_seleccionado ? ` color ${item.color_seleccionado}` : ''}${item.talla_seleccionada ? ` talla ${item.talla_seleccionada}` : ''}`}><Trash2 size={16} /></button></div>
             </article>;
           })}
@@ -63,6 +83,7 @@ export default function CartPage() {
         </aside>
       </div>
     </section>
+    {confirmRemove && <ConfirmModal isOpen={true} onConfirm={confirmRemoveItem} onCancel={cancelRemoveItem} message="¿Deseas eliminar este producto del carrito?" />}
     {recommendationSection}
   </main>;
 }

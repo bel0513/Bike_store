@@ -60,9 +60,9 @@ export default function ProductPage() {
         <p className="eyebrow purple">{article.marca || 'BIKEGO'} · LISTA PARA RODAR</p>
         <h1>{article.nombre}</h1>
         {article.marca && <div className="detail-meta"><span>Marca: <b>{article.marca}</b></span></div>}
-        <div className="detail-stock"><span className={available ? 'stock-dot' : 'stock-dot out'} />{available ? `${article.unidades_disponibles} unidades disponibles` : 'Temporalmente agotada'}</div>
+        <div className="detail-stock"><span className={available ? 'stock-dot' : 'stock-dot out'} />{available ? `${article.unidades_disponibles} unidades disponibles` : 'Agotado'}</div>
         <div className="detail-price">{formatCOP(article.precio)}</div>
-        {demoProduct && <p className="demo-price-note">Precio y opciones de muestra editables; verifica los datos antes de publicar.</p>}
+        {demoProduct && <p className="demo-price-note">Producto de demostración: confirma precio, color, talla y existencias con la tienda.</p>}
         <p className="detail-description">{article.descripcion || 'Un artículo elegido para acompañarte y hacer más cómoda tu próxima salida en bicicleta.'}</p>
 
         {colors.length > 0 && <fieldset className="variant-fieldset"><legend>Color <b>{selectedColor}</b></legend><div className="color-options">{colors.map((color) => <button key={color} type="button" className={`color-option ${selectedColor === color ? 'selected' : ''}`} onClick={() => setSelectedColor(color)} aria-label={`Seleccionar color ${color}`} aria-pressed={selectedColor === color} title={color}><span style={{ backgroundColor: colorSwatch(color) }} />{selectedColor === color && <small>{color}</small>}</button>)}</div></fieldset>}

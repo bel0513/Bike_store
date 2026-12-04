@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Save, UserRound } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Key, Link, Save, UserRound } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
-import { getProfile, updateProfile } from '../services/auth.service';
+import { getProfile, updateProfile, updatePassword } from '../services/auth.service';
 import AccountTabs from '../components/AccountTabs';
 
 const EMPTY = { nombre_completo: '', telefono: '', direccion: '' };
@@ -20,16 +20,31 @@ function validPhone(value) {
   return /^[+\d\s().-]+$/.test(value) && digits.length >= 7 && digits.length <= 15;
 }
 
+function validatePassword(password) {
+  if (password.length < 8) return 'Mínimo 8 caracteres';
+  if (!/[A-Z]/.test(password)) return 'Al menos 1 mayúscula';
+  if (!/[a-z]/.test(password)) return 'Al menos 1 minúscula';
+  if (!/[0-9]/.test(password)) return 'Al menos 1 número';
+  if (!/[^A-Za-z0-9]/.test(password)) return 'Al menos 1 carácter especial';
+  return null;
+}
+
 export default function ProfilePage() {
   const { user, updateUser } = useAuth();
-  const [saved, setSaved] = useState(EMPTY);   // último dato guardado en la base de datos
-  const [form, setForm] = useState(EMPTY);     // lo que se está editando
+  const [saved, setSaved] = useState(EMPTY);
+  const [form, setForm] = useState(EMPTY);
   const [email, setEmail] = useState(user?.correo || user?.email || '');
   const [avatar, setAvatar] = useState(user?.avatar_url || '');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [invalid, setInvalid] = useState([]);  // campos marcados con error
-  const [notice, setNotice] = useState(null);  // { type: 'success' | 'error', text }
+  const [invalid, setInvalid] = useState([]);
+  const [notice, setNotice] = useState(null);
+
+  // Password change state
+  const [showPasswordChange, setShowPasswordChange] = useState(false);
+  const [pwdForm, setPwdForm] = useState({ actual: '', nueva: '', confirmar: '' });
+  const [pwdError, setPwdError] = useState('');
+  const [pwdSubmitting, setPwdSubmitting] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -89,11 +104,30 @@ export default function ProfilePage() {
       setForm(data);
       setInvalid([]);
       updateUser(res.user);
-      setNotice({ type: 'success', text: res.message || 'Perfil actualizado correctamente' });
+      setNotice({ type: 'success', text: res.message || 'Perfil actualizado con éxito' });
     } catch (err) {
       setNotice({ type: 'error', text: err.message });
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function submitPassword(event) {
+    event.preventDefault();
+    setPwdError('');
+    const pwdErr = validatePassword(pwdForm.nueva);
+    if (pwdErr) { setPwdError(pwdErr); return; }
+    if (pwdForm.nueva !== pwdForm.confirmar) { setPwdError('Las contraseñas no coinciden'); return; }
+    setPwdSubmitting(true);
+    try {
+      await updatePassword(pwdForm.actual, pwdForm.nueva);
+      setPwdForm({ actual: '', nueva: '', confirmar: '' });
+      setShowPasswordChange(false);
+      setNotice({ type: 'success', text: 'Contraseña actualizada correctamente' });
+    } catch (err) {
+      setPwdError(err.message);
+    } finally {
+      setPwdSubmitting(false);
     }
   }
 
@@ -160,6 +194,47 @@ export default function ProfilePage() {
               </button>
             </div>
           </form>
+
+          {/* Cambio de contraseña */}
+          <section className="profile-password-section">
+            <h3>Cambiar contraseña</h3>
+            {showPasswordChange ? (
+              <form className="password-form" onSubmit={submitPassword}>
+                {pwdError && <div className="notice notice-error"><AlertCircle size={17} />{pwdError}</div>}
+                <label>Contraseña actual
+                  <span className="input-icon">
+                    <EyeOff size={17} />
+                    <input type="password" name="actual" value={pwdForm.actual} onChange={(e) => setPwdForm({...pwdForm, actual: e.target.value})} autoComplete="current-password" required placeholder="Tu contraseña actual" />
+                  </span>
+                </label>
+                <label>Nueva contraseña
+                  <span className="input-icon">
+                    <Key size={17} />
+                    <input type="password" name="nueva" value={pwdForm.nueva} onChange={(e) => setPwdForm({...pwdForm, nueva: e.target.value})} autoComplete="new-password" minLength={8} required placeholder="Mínimo 8 caracteres" />
+                  </span>
+                </label>
+                <label>Confirmar nueva contraseña
+                  <span className="input-icon">
+                    <Key size={17} />
+                    <input type="password" name="confirmar" value={pwdForm.confirmar} onChange={(e) => setPwdForm({...pwdForm, confirmar: e.target.value})} autoComplete="new-password" minLength={8} required placeholder="Repite la nueva contraseña" />
+                  </span>
+                </label>
+                <div className="profile-actions">
+                  <button type="button" className="button" onClick={() => { setShowPasswordChange(false); setPwdForm({actual:'', nueva:'', confirmar:''}); setPwdError(''); }}>Cancelar</button>
+                  <button type="submit" className="button button-primary" disabled={pwdSubmitting}>
+                    <Save size={16} /> {pwdSubmitting ? 'Guardando…' : 'Guardar nueva contraseña'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="password-toggle">
+                <button type="button" className="button button-outline" onClick={() => setShowPasswordChange(true)}>
+                  <Key size={16} /> Cambiar contraseña
+                </button>
+                <Link to="/recuperar-password" className="forgot-link">¿Olvidaste tu contraseña actual?</Link>
+              </div>
+            )}
+          </section>
         </div>
       )}
     </main>

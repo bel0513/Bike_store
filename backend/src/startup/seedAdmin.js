@@ -24,7 +24,7 @@ async function seedAdmin() {
 
   const hash = await bcrypt.hash(password, 12);
   await pool.execute(
-    'INSERT INTO administrador (nombre, email, hash_contrasena) VALUES (?, ?, ?)',
+    'INSERT INTO administrador (nombre, email, contrasena) VALUES (?, ?, ?)',
     [name.trim(), normalizedEmail, hash]
   );
   console.log(`Administrador inicial creado: ${normalizedEmail}`);

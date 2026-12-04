@@ -7,9 +7,9 @@ import { ACCESSORY_CATEGORIES, BICYCLE_CATEGORIES, CATEGORIES, categoryLabel, fo
 
 const ITEMS_PER_PAGE = 9;
 const BIKE_CATEGORY_LABELS = {
-  montaña: 'MTB / Montaña',
-  carretera: 'Ruta / Carretera',
-  urbana: 'Urbana / Paseo',
+  montaña: 'MTB',
+  carretera: 'RUTA',
+  urbana: 'URBANA',
   eléctrica: 'Eléctricas'
 };
 
@@ -124,7 +124,7 @@ export default function CategoryPage({ allCategories = false, family = null }) {
 
       <div className="catalog-filter-layout">
         <aside className="catalog-filters" aria-label="Filtros del catálogo">
-          <div className="filters-header"><h2><SlidersHorizontal size={16} /> Filtros</h2><button type="button" onClick={clearFilters}>Limpiar todo</button></div>
+          <div className="filters-header"><h2><SlidersHorizontal size={16} /> Filtros</h2><button type="button" onClick={clearFilters}>Restablecer filtros</button></div>
           <section className="filter-section"><h3>Categorías</h3>{filterCategories.map((item) => {
             const label = isBicycleCatalog ? BIKE_CATEGORY_LABELS[item.slug] : item.label;
             const count = scopedArticles.filter((article) => article.categoria === item.slug).length;
@@ -136,7 +136,7 @@ export default function CategoryPage({ allCategories = false, family = null }) {
           <section className="filter-section"><h3>Marcas</h3>{brands.length ? brands.map((brand) => <FilterCheckbox key={brand} label={brand} count={scopedArticles.filter((item) => item.marca === brand).length} checked={selectedBrands.includes(brand)} onChange={() => toggleValue(brand, selectedBrands, setSelectedBrands)} />) : <p className="filter-empty">Las marcas aparecerán al cargar bicicletas.</p>}</section>
 
           <section className="filter-section filter-size-section"><h3>Tallas</h3>{sizes.length ? <div className="size-options">{sizes.map((size) => <button type="button" key={size} className={selectedSizes.includes(size) ? 'selected' : ''} aria-pressed={selectedSizes.includes(size)} onClick={() => toggleValue(size, selectedSizes, setSelectedSizes)}>{size}</button>)}</div> : <p className="filter-empty">No hay tallas registradas.</p>}</section>
-          <button className="filter-reset-mobile" type="button" onClick={clearFilters}><RotateCcw size={14} /> Limpiar filtros</button>
+          <button className="filter-reset-mobile" type="button" onClick={clearFilters}><RotateCcw size={14} /> Restablecer filtros</button>
         </aside>
 
         <section className="catalog-results-panel" aria-label="Productos disponibles">
@@ -144,7 +144,7 @@ export default function CategoryPage({ allCategories = false, family = null }) {
           {error ? <div className="notice notice-error">No fue posible cargar los artículos: {error}</div> : loading ? <div className="loading-line">Cargando productos…</div> : pageItems.length ? <>
             <div className="product-grid catalog-product-grid">{pageItems.map((article, index) => <ProductCard key={article.id_articulo} article={article} index={index} />)}</div>
             {pageCount > 1 && <nav className="catalog-pagination" aria-label="Paginación"><button type="button" onClick={() => setCurrentPage((page) => Math.max(1, page - 1))} disabled={safePage === 1}><ArrowLeft size={14} /> Anterior</button>{Array.from({ length: pageCount }, (_, index) => index + 1).map((page) => <button type="button" key={page} className={page === safePage ? 'active' : ''} aria-current={page === safePage ? 'page' : undefined} onClick={() => setCurrentPage(page)}>{page}</button>)}<button type="button" onClick={() => setCurrentPage((page) => Math.min(pageCount, page + 1))} disabled={safePage === pageCount}>Siguiente <ArrowRight size={14} /></button></nav>}
-          </> : <div className="empty-catalog catalog-empty"><div className="empty-icon"><Bike size={23} /></div><h2>No encontramos productos</h2><p>Prueba ajustando la categoría, el precio, la marca o la talla.</p><button className="button button-primary" type="button" onClick={clearFilters}>Limpiar filtros</button></div>}
+          </> : <div className="empty-catalog catalog-empty"><div className="empty-icon"><Bike size={23} /></div><h2>No encontramos productos</h2><p>No se encontraron productos para los criterios seleccionados</p><button className="button button-primary" type="button" onClick={clearFilters}>Restablecer filtros</button></div>}
         </section>
       </div>
     </div>

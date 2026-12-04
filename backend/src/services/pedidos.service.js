@@ -123,6 +123,7 @@ async function createPedido(input = {}, user) {
   const departamento = requiredString(input.departamento_envio, 'departamento_envio', 100);
   const ciudad = requiredString(input.ciudad_envio, 'ciudad_envio', 100);
   const telefonoBody = optionalString(input.telefono_envio, 'telefono_envio', 30);
+  const direccion = requiredString(input.direccion_envio, 'direccion_envio', 255);
   const simulatedMethodKey = optionalString(input.metodo_pago_simulado, 'metodo_pago_simulado', 30)?.toLocaleLowerCase('es') || null;
   if (simulatedMethodKey && !METODOS_PAGO_SIMULADO.has(simulatedMethodKey)) {
     throw new AppError('metodo_pago_simulado debe ser una opción permitida de demostración', 400);
@@ -182,11 +183,14 @@ async function createPedido(input = {}, user) {
       };
     });
 
-    const total = centsToSql(totalCents);
+    const COSTO_ENVIO_CENTS = 15000 * 100;
+    const totalWithShippingCents = totalCents + COSTO_ENVIO_CENTS;
+    const subtotal = centsToSql(totalCents);
+    const total = centsToSql(totalWithShippingCents);
     const numero_orden = orderNumber();
     const [orderResult] = await connection.execute(
-      'INSERT INTO pedido (id_cliente, numero_orden, subtotal, total, departamento_envio, ciudad_envio, telefono_envio, estado) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [id_cliente, numero_orden, total, total, departamento, ciudad, telefono, ESTADO_PENDIENTE]
+      'INSERT INTO pedido (id_cliente, numero_orden, subtotal, total, departamento_envio, ciudad_envio, direccion_envio, telefono_envio, costo_envio, estado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [id_cliente, numero_orden, subtotal, total, departamento, ciudad, direccion, telefono, centsToSql(COSTO_ENVIO_CENTS), ESTADO_PENDIENTE]
     );
 
     for (const line of lines) {
@@ -217,10 +221,11 @@ async function createPedido(input = {}, user) {
     return {
       id_pedido: orderResult.insertId,
       numero_orden,
-      subtotal: total,
+      subtotal,
       total,
       departamento_envio: departamento,
       ciudad_envio: ciudad,
+      direccion_envio: direccion,
       telefono_envio: telefono,
       estado: simulatedMethod ? ESTADO_PAGADO : ESTADO_PENDIENTE,
       pago: simulatedMethod ? { metodo_pago: simulatedMethod, referencia_transaccion: `SIMULADO-${numero_orden}` } : null,
@@ -328,4 +333,25 @@ async function confirmarPago(value, input = {}) {
   }
 }
 
-module.exports = { listPedidos, getPedido, createPedido, cancelPedido, confirmarPago };
+
+async function pagarPedidoSimulado(id_pedido, input = {}, user) {
+  if (user.tipo_usuario !== 'cliente') throw new AppError('Solo una cuenta de cliente puede pagar pedidos', 403);
+  const { positiveId } = require('../utils/validation');
+  const id = positiveId(id_pedido, 'id_pedido');
+  const metodo = input.metodo_pago_simulado;
+  const metodosPermitidos = ['nequi','pse','bancolombia','visa','mastercard','paypal','paypak','otro'];
+  if (!metodo || !metodosPermitidos.includes(metodo)) throw new AppError('Elige un método de pago de demostración', 400);
+  const metodosMap = { nequi: 'Nequi (simulado)', pse: 'PSE (simulado)', bancolombia: 'Bancolombia (simulado)', visa: 'Visa (simulado)', mastercard: 'Mastercard (simulado)', paypal: 'PayPal (simulado)', paypak: 'PayPak (simulado)', otro: 'Otro método (simulado)' };
+  const metodoLabel = metodosMap[metodo];
+  const [orders] = await pool.execute('SELECT id_pedido, numero_orden, total, estado FROM pedido WHERE id_pedido = ? AND id_cliente = ? AND estado = ? LIMIT 1', [id, user.id, 'pendiente']);
+  if (!orders.length) throw new AppError('Pedido no encontrado o no está pendiente', 404);
+  const order = orders[0];
+  const [existing] = await pool.execute('SELECT id_pago FROM pago WHERE id_pedido = ? LIMIT 1', [id]);
+  if (existing.length) throw new AppError('El pedido ya tiene un pago registrado', 409);
+  const referencia = `SIMULADO-${order.numero_orden}`;
+  await pool.execute('INSERT INTO pago (id_pedido, importe, metodo_pago, referencia_transaccion) VALUES (?, ?, ?, ?)', [id, order.total, metodoLabel, referencia]);
+  await pool.execute('UPDATE pedido SET estado = ? WHERE id_pedido = ? AND estado = ?', ['pagado', id, 'pendiente']);
+  return { id_pedido: order.id_pedido, numero_orden: order.numero_orden, total: order.total, estado: 'pagado', pago: { metodo_pago: metodoLabel, referencia_transaccion: referencia }, pago_simulado: true };
+}
+
+module.exports = { listPedidos, getPedido, createPedido, cancelPedido, confirmarPago, pagarPedidoSimulado };

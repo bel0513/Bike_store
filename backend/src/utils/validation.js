@@ -85,6 +85,19 @@ function centsToSql(cents) {
   return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
 }
 
+
+function strongPassword(value, { minLength = 8 } = {}) {
+  if (typeof value !== 'string' || value.length < minLength) {
+    throw new AppError(`La contraseña debe tener al menos ${minLength} caracteres`, 400);
+  }
+  if (!/[A-Z]/.test(value)) throw new AppError('La contraseña debe tener al menos 1 mayúscula', 400);
+  if (!/[a-z]/.test(value)) throw new AppError('La contraseña debe tener al menos 1 minúscula', 400);
+  if (!/[0-9]/.test(value)) throw new AppError('La contraseña debe tener al menos 1 número', 400);
+  if (!/[^A-Za-z0-9]/.test(value)) throw new AppError('La contraseña debe tener al menos 1 carácter especial', 400);
+  if (Buffer.byteLength(value, 'utf8') > 72) throw new AppError('La contraseña no puede superar 72 bytes', 400);
+  return value;
+}
+
 module.exports = {
   MAX_MONEY_CENTS,
   requiredString,
@@ -93,6 +106,7 @@ module.exports = {
   nonNegativeInteger,
   normalizeEmail,
   passwordValue,
+  strongPassword,
   moneyToCents,
   centsToSql
 };
