@@ -1181,3 +1181,36 @@ img { display: block; max-width: 100%; }
 .admin-user-toggle { width: 30px; height: 30px; border-radius: 6px; color: var(--violet); background: #f5f3ff; }
 .admin-user-toggle.danger { color: var(--red); background: #fff3f5; }
 .self-tag { color: var(--muted); font-weight: 400; }
+
+/* Dashboard de métricas (admin) */
+.admin-dashboard { display: grid; gap: 4px; }
+.dashboard-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-bottom: 8px; }
+.dashboard-filters > button { padding: 8px 13px; border: 1px solid var(--line); border-radius: 30px; color: #777488; background: #fff; font-size: 10px; font-weight: 700; }
+.dashboard-filters > button.active { border-color: var(--violet); color: var(--violet); background: var(--lavender); }
+.dashboard-dates { display: flex; flex-wrap: wrap; gap: 10px; margin-left: 6px; }
+.dashboard-dates label { display: grid; gap: 4px; margin: 0; color: var(--muted); font-size: 9px; font-weight: 700; }
+.dashboard-dates input { padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; font-size: 11px; }
+.dashboard-body { display: grid; gap: 18px; transition: opacity .2s; }
+.dashboard-body.is-loading { opacity: .55; }
+.dashboard-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+.dashboard-card { position: relative; display: grid; gap: 5px; padding: 18px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.dashboard-card small { color: var(--muted); font-size: 10px; font-weight: 700; }
+.dashboard-card strong { color: var(--navy); font: 800 22px 'Manrope', sans-serif; }
+.dashboard-card em { color: var(--muted); font-size: 9px; font-style: normal; }
+.dashboard-icon { width: 32px; height: 32px; display: grid; place-items: center; margin-bottom: 4px; border-radius: 8px; color: var(--violet); background: var(--lavender); }
+.dashboard-charts { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; align-items: start; }
+.dashboard-chart { padding: 20px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.dashboard-chart h3 { margin: 0 0 16px; color: var(--navy); font: 700 14px 'Manrope', sans-serif; }
+.dashboard-bars { height: 190px; display: flex; align-items: flex-end; gap: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.dashboard-bar { flex: 1 1 0; max-width: 56px; height: 100%; display: flex; align-items: flex-end; }
+.dashboard-bar i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--violet); transition: background .15s; }
+.dashboard-bar:hover i { background: var(--purple); }
+.dashboard-axis { display: flex; justify-content: space-between; margin-top: 7px; color: var(--muted); font-size: 9px; }
+.dashboard-top { display: grid; gap: 15px; margin: 0; padding: 0; list-style: none; }
+.dashboard-top-head { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-size: 11px; }
+.dashboard-top-head b { overflow: hidden; color: var(--navy); text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-top-head span { flex: none; color: var(--purple); font-weight: 700; }
+.dashboard-top-track { height: 8px; border-radius: 8px; background: #eeecf4; }
+.dashboard-top-track i { display: block; height: 100%; border-radius: 8px; background: var(--violet); }
+.dashboard-top small { display: block; margin-top: 5px; color: var(--muted); font-size: 9px; }
+@media (max-width: 860px) { .dashboard-charts { grid-template-columns: 1fr; } }

@@ -5,6 +5,7 @@ import * as auth from './services/auth.js';
 import * as articulos from './services/articulos.js';
 import * as pedidos from './services/pedidos.js';
 import * as usuarios from './services/usuarios.js';
+import * as dashboard from './services/dashboard.js';
 import * as oauth from './services/oauth.js';
 
 const routes = [];
@@ -89,6 +90,9 @@ add('PATCH', '/api/usuarios/:tipo/:id/estado', async ({ env, request, params, us
     : 'Cuenta inactivada: el usuario ya no puede iniciar sesión y se conserva su historial';
   return json({ ok: true, message, data });
 }, ADMIN);
+
+// --- Dashboard de métricas (solo administrador)
+add('GET', '/api/dashboard', async ({ env, url }) => ok(await dashboard.getDashboard(env, url.searchParams)), ADMIN);
 
 // --- Imágenes subidas (R2)
 add('GET', '/uploads/articulos/:file', ({ env, params }) => articulos.serveImage(env, params.file));

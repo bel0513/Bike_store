@@ -178,7 +178,7 @@ export async function createPedido(env, input = {}, user) {
   // D1 no tiene transacciones interactivas: batch() ejecuta todo de forma atómica.
   // Si alguna reserva de stock deja unidades < 0, el CHECK de la tabla falla y se revierte todo.
   const statements = [
-    env.DB.prepare('INSERT INTO pedido (id_cliente, numero_orden, subtotal, total, departamento_envio, ciudad_envio, direccion_envio, telefono_envio, costo_envio, estado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    env.DB.prepare('INSERT INTO pedido (id_cliente, numero_orden, subtotal, total, departamento_envio, ciudad_envio, direccion_envio, telefono_envio, costo_envio, estado, fecha_creacion) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)')
       .bind(id_cliente, numero_orden, Number(subtotal), Number(total), departamento, ciudad, direccion, telefono, Number(costo_envio), estado)
   ];
   for (const line of lines) {
