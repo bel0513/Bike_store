@@ -1214,3 +1214,6 @@ img { display: block; max-width: 100%; }
 .dashboard-top-track i { display: block; height: 100%; border-radius: 8px; background: var(--violet); }
 .dashboard-top small { display: block; margin-top: 5px; color: var(--muted); font-size: 9px; }
 @media (max-width: 860px) { .dashboard-charts { grid-template-columns: 1fr; } }
+
+.dashboard-export { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; color: var(--muted); font-size: 10px; font-weight: 700; }
+.dashboard-export .button { min-height: 34px; gap: 6px; padding-inline: 12px; font-size: 10px; }

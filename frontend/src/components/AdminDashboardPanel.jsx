@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertCircle, DollarSign, ShoppingBag, Users, Package } from 'lucide-react';
-import { getDashboard } from '../services/dashboard.service';
+import { AlertCircle, DollarSign, FileSpreadsheet, FileText, ShoppingBag, Users, Package } from 'lucide-react';
+import { getDashboard, getReporteVentas } from '../services/dashboard.service';
 import { formatCOP } from '../utils/catalog';
 
 const PRESETS = [
@@ -35,6 +35,24 @@ export default function AdminDashboardPanel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const requestId = useRef(0);
+  const [exporting, setExporting] = useState('');
+  const [exportMsg, setExportMsg] = useState(null);
+  const rangeError = preset === 'personalizado' && (!range.desde || !range.hasta) ? 'Selecciona la fecha inicial y la final.'
+    : range.desde && range.hasta && range.desde > range.hasta ? 'La fecha inicial no puede ser posterior a la fecha final.' : '';
+
+  async function exportReport(format) {
+    setExportMsg(null);
+    if (rangeError) { setExportMsg({ type: 'error', text: rangeError }); return; }
+    setExporting(format);
+    try {
+      const report = await getReporteVentas(range);
+      if (report.sin_datos) { setExportMsg({ type: 'error', text: 'No hay registros disponibles para el periodo seleccionado' }); return; }
+      const { exportPDF, exportExcel } = await import('../utils/reporteExport'); // se carga solo al exportar
+      if (format === 'pdf') await exportPDF(report); else await exportExcel(report);
+      setExportMsg({ type: 'success', text: `Informe ${format === 'pdf' ? 'PDF' : 'Excel'} descargado.` });
+    } catch (err) { setExportMsg({ type: 'error', text: err.message || 'No se pudo generar el informe.' }); }
+    finally { setExporting(''); }
+  }
 
   function choosePreset(id) {
     setPreset(id);
@@ -42,8 +60,7 @@ export default function AdminDashboardPanel() {
   }
 
   useEffect(() => {
-    if (preset === 'personalizado' && (!range.desde || !range.hasta)) { setError('Selecciona la fecha inicial y la final.'); return; }
-    if (range.desde && range.hasta && range.desde > range.hasta) { setError('La fecha inicial no puede ser posterior a la fecha final.'); return; }
+    if (rangeError) { setError(rangeError); return; }
     const current = ++requestId.current; // evita que una respuesta vieja pise a una más reciente
     setLoading(true); setError('');
     getDashboard(range)
@@ -69,6 +86,11 @@ export default function AdminDashboardPanel() {
         <label>Hasta<input type="date" value={range.hasta} min={range.desde || undefined} onChange={(e) => setRange({ ...range, hasta: e.target.value })} /></label>
       </span>}
     </div>
+
+    <div className="dashboard-export"><span>Exportar informe</span>
+      <button type="button" className="button button-outline" disabled={!!exporting} onClick={() => exportReport('pdf')}><FileText size={15} />{exporting === 'pdf' ? 'Generando…' : 'Exportar a PDF'}</button>
+      <button type="button" className="button button-outline" disabled={!!exporting} onClick={() => exportReport('xlsx')}><FileSpreadsheet size={15} />{exporting === 'xlsx' ? 'Generando…' : 'Exportar a Excel'}</button></div>
+    {exportMsg && <div className={`notice ${exportMsg.type === 'error' ? 'notice-error' : 'notice-success'}`} role="alert">{exportMsg.type === 'error' && <AlertCircle size={17} />}{exportMsg.text}</div>}
 
     {error && <div className="notice notice-error" role="alert"><AlertCircle size={17} />{error}</div>}
     {empty && <div className="notice notice-error" role="alert"><AlertCircle size={17} />Datos incompletos: no hay ventas completadas en el rango seleccionado.</div>}

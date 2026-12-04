@@ -100,6 +100,7 @@ add('PATCH', '/api/usuarios/:tipo/:id/estado', async ({ env, request, params, us
 
 // --- Dashboard de métricas (solo administrador)
 add('GET', '/api/dashboard', async ({ env, url }) => ok(await dashboard.getDashboard(env, url.searchParams)), ADMIN);
+add('GET', '/api/dashboard/reporte', async ({ env, url }) => ok(await dashboard.getReporte(env, url.searchParams)), ADMIN);
 
 // --- Imágenes subidas (R2)
 add('GET', '/uploads/articulos/:file', ({ env, params }) => articulos.serveImage(env, params.file));

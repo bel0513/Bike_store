@@ -85,3 +85,35 @@ export async function getDashboard(env, params) {
     sin_datos: pedidos === 0
   };
 }
+
+// Datos para exportar PDF/Excel: detalle de pedidos pagados del rango, productos vendidos e inventario actual.
+export async function getReporte(env, params) {
+  const base = await getDashboard(env, params);
+  if (base.sin_datos) return { filtros: base.filtros, sin_datos: true };
+  const range = [base.filtros.desde, base.filtros.desde, base.filtros.hasta, base.filtros.hasta];
+  const [orders, products, stock] = await Promise.all([
+    env.DB.prepare(
+      `SELECT p.numero_orden, datetime(p.fecha_creacion, '${TZ_OFFSET}') AS fecha, c.nombre_completo AS cliente, p.departamento_envio, p.ciudad_envio,
+              (SELECT COALESCE(SUM(d.cantidad), 0) FROM detalle_pedido d WHERE d.id_pedido = p.id_pedido) AS unidades, p.subtotal, p.costo_envio, p.total
+         FROM pedido p JOIN cliente c ON c.id_cliente = p.id_cliente
+        WHERE p.estado = 'pagado' AND ${RANGE_SQL}
+        ORDER BY p.fecha_creacion, p.id_pedido LIMIT 5000`
+    ).bind(...range).all(),
+    env.DB.prepare(
+      `SELECT MAX(d.nombre_producto) AS nombre, SUM(d.cantidad) AS unidades, COALESCE(SUM(d.subtotal), 0) AS ingresos
+         FROM detalle_pedido d JOIN pedido p ON p.id_pedido = d.id_pedido
+        WHERE p.estado = 'pagado' AND ${RANGE_SQL}
+        GROUP BY d.id_articulo ORDER BY unidades DESC, nombre ASC LIMIT 1000`
+    ).bind(...range).all(),
+    env.DB.prepare('SELECT nombre, categoria, marca, unidades_disponibles AS stock, precio, activo FROM articulo ORDER BY nombre LIMIT 2000').all()
+  ]);
+  const num = (v) => Number(moneyOut(v));
+  return {
+    filtros: base.filtros,
+    sin_datos: false,
+    resumen: { ...base.metricas, ingresos_totales: Number(base.metricas.ingresos_totales) },
+    pedidos: orders.results.map((r) => ({ ...r, unidades: Number(r.unidades), subtotal: num(r.subtotal), costo_envio: num(r.costo_envio), total: num(r.total) })),
+    productos: products.results.map((r) => ({ nombre: r.nombre, unidades: Number(r.unidades), ingresos: num(r.ingresos) })),
+    inventario: stock.results.map((r) => ({ ...r, stock: Number(r.stock), precio: num(r.precio), activo: Number(r.activo) === 1 }))
+  };
+}
