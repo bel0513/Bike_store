@@ -148,7 +148,7 @@ El frontend en `../frontend` presenta el catálogo con filtros por categoría, p
 
 Las cuentas viven en dos tablas: `cliente` (los pedidos apuntan a ella) y `administrador` (los artículos apuntan a ella). Por eso cambiar el rol **no mueve ni borra filas**:
 
-- **Cliente → Administrador:** se crea la fila de `administrador` con el mismo correo y la misma contraseña; la fila de `cliente` y su historial de compras se conservan. La persona entra como administrador eligiendo "Administrador" en el login. No aplica a cuentas creadas solo con Google (no tienen contraseña).
+- **Cliente → Administrador:** se crea la fila de `administrador` con el mismo correo y la misma contraseña; la fila de `cliente` y su historial de compras se conservan. El login **ya no pide elegir el tipo de cuenta**: con el correo y la contraseña basta. Si el correo tiene cuenta de administrador y de cliente, entra como administrador cuando la contraseña coincide con esa cuenta (se prueba primero la de administrador y luego la de cliente). `tipo_usuario` sigue aceptándose como campo opcional en `POST /api/auth/login`. No aplica a cuentas creadas solo con Google (no tienen contraseña).
 - **Administrador → Cliente:** la fila de `administrador` se marca `revocado = 1` (no se borra porque `articulo.id_admin` la referencia) y se crea la cuenta de cliente si no existía.
 - **Inactivar:** pone `activo = 0` en todas las filas de la persona. No puede iniciar sesión (con correo/contraseña ni con Google) y las sesiones abiertas dejan de funcionar en la siguiente petición, porque el middleware consulta la base de datos en cada solicitud.
 - Un administrador **no puede inactivarse ni cambiarse el rol a sí mismo**, así siempre queda al menos un administrador activo.

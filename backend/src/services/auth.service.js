@@ -105,14 +105,22 @@ async function loginUser(input = {}) {
     );
   }
 
-  if (clientRows.length && adminRows.length && !tipo) {
-    throw new AppError('El correo identifica más de una cuenta; indica tipo_usuario', 409);
+  // Sin tipo_usuario (lo normal: el login ya no pide elegir el tipo de cuenta) se prueba primero la
+  // cuenta de administrador y después la de cliente; se entra con la que coincida la contraseña.
+  const candidates = [];
+  if (adminRows.length) candidates.push({ row: adminRows[0], tipoEncontrado: 'administrador' });
+  if (clientRows.length) candidates.push({ row: clientRows[0], tipoEncontrado: 'cliente' });
+  let match = null;
+  for (const candidate of candidates) {
+    if (candidate.row.hash_contrasena && await bcrypt.compare(password, candidate.row.hash_contrasena)) {
+      match = candidate;
+      break;
+    }
   }
-  const tipoEncontrado = adminRows.length ? 'administrador' : 'cliente';
-  const row = adminRows[0] || clientRows[0];
-  if (!row || !(await bcrypt.compare(password, row.hash_contrasena))) {
+  if (!match) {
     throw new AppError('Correo o contraseña incorrectos', 401);
   }
+  const { row, tipoEncontrado } = match;
   // Se avisa de la suspensión solo después de verificar la contraseña, para no revelar qué correos existen.
   if (Number(row.activo) === 0) {
     throw new AppError('Tu cuenta está inactiva. Contacta al administrador.', 403);

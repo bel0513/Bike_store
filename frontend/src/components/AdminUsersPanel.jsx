@@ -42,7 +42,7 @@ export default function AdminUsersPanel() {
   function changeRole(item, rol) {
     if (rol === item.rol) return;
     const question = rol === 'administrador'
-      ? `¿Dar permisos de administrador a ${item.nombre} (${item.correo})? Podrá gestionar artículos, pedidos y usuarios. Iniciará sesión como administrador con su misma contraseña.`
+      ? `¿Dar permisos de administrador a ${item.nombre} (${item.correo})? Podrá gestionar artículos, pedidos y usuarios. Con su misma contraseña entrará siempre como administrador.`
       : `¿Quitar los permisos de administrador a ${item.nombre}? Su sesión de administrador se cerrará de inmediato y conservará su cuenta de cliente.`;
     if (!window.confirm(question)) return;
     run(item, () => cambiarRolUsuario(item.tipo_usuario, item.id, rol), `Rol de ${item.nombre} actualizado a ${roleLabel(rol)}.`);

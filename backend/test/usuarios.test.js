@@ -90,6 +90,35 @@ const send = (url, method, token, body) => fetch(url, {
 });
 const login = (root, email, password, tipo_usuario) => send(`${root}/auth/login`, 'POST', null, { email, password, tipo_usuario });
 
+test('Login sin elegir tipo de cuenta: el administrador entra como administrador y el cliente como cliente', async () => {
+  fakeDb();
+  await withServer(async (root) => {
+    const admin = await login(root, 'admin@test.local', 'ClaveAdmin123');
+    assert.equal(admin.status, 200);
+    assert.equal((await admin.json()).user.tipo_usuario, 'administrador');
+
+    const client = await login(root, 'beto@test.local', 'ClaveAna123');
+    assert.equal(client.status, 200);
+    assert.equal((await client.json()).user.tipo_usuario, 'cliente');
+
+    assert.equal((await login(root, 'admin@test.local', 'clave-equivocada')).status, 401);
+    assert.equal((await login(root, 'nadie@test.local', 'ClaveAdmin123')).status, 401);
+  });
+});
+
+test('Login: si la persona es cliente y administrador, gana la cuenta cuya contraseña coincide', async () => {
+  const db = fakeDb();
+  await withServer(async (root) => {
+    await send(`${root}/usuarios/cliente/1/rol`, 'PATCH', adminToken, { rol: 'administrador' });
+    db.cliente.find((c) => c.id_cliente === 1).hash_contrasena = bcrypt.hashSync('ClaveNueva456', 4);
+    const asClient = await login(root, 'ana@test.local', 'ClaveNueva456');
+    assert.equal(asClient.status, 200);
+    assert.equal((await asClient.json()).user.tipo_usuario, 'cliente');
+    const asAdmin = await login(root, 'ana@test.local', 'ClaveAna123');
+    assert.equal((await asAdmin.json()).user.tipo_usuario, 'administrador');
+  });
+});
+
 test('Listado: muestra nombre, correo, rol y estado de cada usuario, sin exponer contraseñas', async () => {
   fakeDb();
   await withServer(async (root) => {
@@ -116,11 +145,10 @@ test('Escenario 1: cambiar el rol a Administrador otorga permisos sin perder el 
     assert.equal(db.administrador[1].hash_contrasena, HASH_ANA, 'conserva su misma contraseña');
     assert.equal(db.cliente.find((c) => c.id_cliente === 1).correo, 'ana@test.local', 'la fila de cliente (y sus pedidos) se conserva');
 
-    const asAdmin = await login(root, 'ana@test.local', 'ClaveAna123', 'administrador');
+    // El login ya no pide el tipo de cuenta: con el correo y la contraseña basta.
+    const asAdmin = await login(root, 'ana@test.local', 'ClaveAna123');
     assert.equal(asAdmin.status, 200);
-    assert.equal((await asAdmin.json()).user.tipo_usuario, 'administrador');
-    const asClient = await login(root, 'ana@test.local', 'ClaveAna123', 'cliente');
-    assert.equal(asClient.status, 200, 'sigue pudiendo comprar como cliente');
+    assert.equal((await asAdmin.json()).user.tipo_usuario, 'administrador', 'entra directamente como administrador');
   });
 });
 
@@ -139,8 +167,9 @@ test('quitar el rol de administrador revoca los permisos de inmediato, incluso c
     assert.equal(db.cliente.some((c) => c.correo === 'segundo@test.local'), true, 'se crea su cuenta de cliente');
 
     assert.equal((await send(`${root}/usuarios`, 'GET', secondToken)).status, 401, 'su token de admin ya no sirve');
-    assert.equal((await login(root, 'segundo@test.local', 'ClaveAdmin123', 'administrador')).status, 401);
-    assert.equal((await login(root, 'segundo@test.local', 'ClaveAdmin123', 'cliente')).status, 200);
+    const relogin = await login(root, 'segundo@test.local', 'ClaveAdmin123');
+    assert.equal(relogin.status, 200);
+    assert.equal((await relogin.json()).user.tipo_usuario, 'cliente', 'ahora entra como cliente');
   });
 });
 
@@ -154,16 +183,16 @@ test('Escenario 2: inactivar una cuenta impide iniciar sesión y conserva el his
     assert.equal((await res.json()).data.activo, 0);
     assert.equal(db.cliente.find((c) => c.id_cliente === 1).nombre_completo, 'Ana Cliente', 'la fila se conserva');
 
-    const blocked = await login(root, 'ana@test.local', 'ClaveAna123', 'cliente');
+    const blocked = await login(root, 'ana@test.local', 'ClaveAna123');
     assert.equal(blocked.status, 403);
     assert.match((await blocked.json()).message, /inactiva/);
-    const wrongPassword = await login(root, 'ana@test.local', 'otra-clave', 'cliente');
+    const wrongPassword = await login(root, 'ana@test.local', 'otra-clave');
     assert.equal(wrongPassword.status, 401, 'con clave incorrecta no se revela que la cuenta existe');
     assert.equal((await send(`${root}/usuarios`, 'GET', anaToken)).status, 401, 'su sesión abierta también queda bloqueada');
 
     const back = await send(`${root}/usuarios/cliente/1/estado`, 'PATCH', adminToken, { activo: true });
     assert.equal((await back.json()).data.activo, 1);
-    assert.equal((await login(root, 'ana@test.local', 'ClaveAna123', 'cliente')).status, 200);
+    assert.equal((await login(root, 'ana@test.local', 'ClaveAna123')).status, 200);
   });
 });
 
@@ -175,6 +204,7 @@ test('inactivar a un administrador con cuenta de cliente cierra todas las puerta
     assert.equal(res.status, 200);
     assert.equal(db.cliente.find((c) => c.id_cliente === 1).activo, 0);
     assert.equal(db.administrador.find((a) => a.id_admin === 2).activo, 0);
+    assert.equal((await login(root, 'ana@test.local', 'ClaveAna123')).status, 403);
     assert.equal((await login(root, 'ana@test.local', 'ClaveAna123', 'cliente')).status, 403);
     assert.equal((await login(root, 'ana@test.local', 'ClaveAna123', 'administrador')).status, 403);
   });

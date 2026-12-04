@@ -72,6 +72,8 @@ export async function resetPassword(env, input = {}) {
   const hash = await hashPassword(password);
   await env.DB.batch([
     env.DB.prepare('UPDATE cliente SET hash_contrasena = ? WHERE id_cliente = ?').bind(hash, row.id_cliente),
+    // Si la persona también es administradora (mismo correo), su clave debe seguir siendo la misma en ambas cuentas.
+    env.DB.prepare('UPDATE administrador SET hash_contrasena = ? WHERE email = (SELECT correo FROM cliente WHERE id_cliente = ?)').bind(hash, row.id_cliente),
     env.DB.prepare('DELETE FROM password_reset WHERE id_cliente = ?').bind(row.id_cliente)
   ]);
   return { message: 'Contraseña actualizada. Ya puedes iniciar sesión.' };

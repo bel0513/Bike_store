@@ -58,13 +58,20 @@ export async function loginUser(env, input = {}) {
   if (!tipo || tipo === 'administrador' || tipo === 'admin') {
     admin = await env.DB.prepare('SELECT id_admin, nombre, email, hash_contrasena, activo FROM administrador WHERE email = ? AND revocado = 0 LIMIT 1').bind(correo).first();
   }
-  if (client && admin && !tipo) throw new AppError('El correo identifica más de una cuenta; indica tipo_usuario', 409);
-
-  const tipoEncontrado = admin ? 'administrador' : 'cliente';
-  const row = admin || client;
-  if (!row || !(await verifyPassword(password, row.hash_contrasena))) {
-    throw new AppError('Correo o contraseña incorrectos', 401);
+  // Sin tipo_usuario (lo normal: el login ya no pide elegir el tipo de cuenta) se prueba primero la
+  // cuenta de administrador y después la de cliente; se entra con la que coincida la contraseña.
+  const candidates = [];
+  if (admin) candidates.push({ row: admin, tipoEncontrado: 'administrador' });
+  if (client) candidates.push({ row: client, tipoEncontrado: 'cliente' });
+  let match = null;
+  for (const candidate of candidates) {
+    if (candidate.row.hash_contrasena && await verifyPassword(password, candidate.row.hash_contrasena)) {
+      match = candidate;
+      break;
+    }
   }
+  if (!match) throw new AppError('Correo o contraseña incorrectos', 401);
+  const { row, tipoEncontrado } = match;
   // Se avisa de la suspensión solo después de verificar la contraseña, para no revelar qué correos existen.
   if (Number(row.activo) === 0) throw new AppError('Tu cuenta está inactiva. Contacta al administrador.', 403);
   const user = publicUser(row, tipoEncontrado);

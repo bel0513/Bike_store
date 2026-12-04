@@ -9,7 +9,7 @@ export default function LoginPage() {
   const { login, isAuthenticated, isAdmin, googleLogin } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [form, setForm] = useState({ email: '', password: '', tipo_usuario: 'cliente' });
+  const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   if (isAuthenticated) return <Navigate to={location.state?.from || (isAdmin ? '/admin/articulos' : '/mis-pedidos')} replace />;
@@ -36,5 +36,5 @@ export default function LoginPage() {
 
             <div className="auth-divider"><span>o inicia sesión con tu correo</span></div>
 
-            <form onSubmit={submit} className="auth-form"><label>Tipo de cuenta<select name="tipo_usuario" value={form.tipo_usuario} onChange={change}><option value="cliente">Cliente</option><option value="administrador">Administrador</option></select></label><label>Correo electrónico<span className="input-icon"><Mail size={17} /><input name="email" type="email" value={form.email} onChange={change} placeholder="tu@correo.com" autoComplete="username" required /></span></label><label>Contraseña<span className="input-icon"><LockKeyhole size={17} /><input name="password" type="password" value={form.password} onChange={change} placeholder="Tu contraseña" autoComplete="current-password" required /></span></label><button className="button button-primary button-wide" disabled={submitting}>{submitting ? 'Ingresando…' : 'Ingresar'} <ArrowRight size={17} /></button></form><p className="auth-switch">¿Aún no tienes cuenta? <Link to="/registro">Crear cuenta</Link></p><small className="auth-legal">La contraseña se envía únicamente a la API del servidor para autenticarte.</small></div></section></div></main>;
+            <form onSubmit={submit} className="auth-form"><label>Correo electrónico<span className="input-icon"><Mail size={17} /><input name="email" type="email" value={form.email} onChange={change} placeholder="tu@correo.com" autoComplete="username" required /></span></label><label>Contraseña<span className="input-icon"><LockKeyhole size={17} /><input name="password" type="password" value={form.password} onChange={change} placeholder="Tu contraseña" autoComplete="current-password" required /></span></label><button className="button button-primary button-wide" disabled={submitting}>{submitting ? 'Ingresando…' : 'Ingresar'} <ArrowRight size={17} /></button></form><p className="auth-switch">¿Aún no tienes cuenta? <Link to="/registro">Crear cuenta</Link></p><small className="auth-legal">La contraseña se envía únicamente a la API del servidor para autenticarte.</small></div></section></div></main>;
 }

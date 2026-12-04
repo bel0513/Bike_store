@@ -13,6 +13,7 @@
 - **Inactivación de cuentas:** el administrador puede suspender el acceso a una cuenta sin eliminar su historial de compras ni sus registros, y puede reactivarla.
 - **Protecciones:** un administrador no puede inactivarse ni cambiarse el rol a sí mismo.
 - **Seguridad:** solo el administrador accede al módulo.
+- **Inicio de sesión único:** el login no pide elegir el tipo de cuenta; con el correo y la contraseña el sistema entra como administrador o como cliente según la cuenta.
 
 > Alcance: los roles asignables son **Cliente** y **Administrador**. El rol *Soporte* queda fuera hasta definir sus permisos.
 
