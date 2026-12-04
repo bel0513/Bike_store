@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { formatCOP, imageForArticle, needsVariantSelection } from '../utils/catalog';
 import { getArticulos } from '../services/articulos.service';
+import { SHIPPING_COST } from '../utils/shipping';
 
 function RecommendationCard({ article, onAdd }) {
   const navigate = useNavigate();
@@ -54,10 +55,10 @@ export default function CartPage() {
         <aside className="cart-summary">
           <h2>Resumen del pedido</h2>
           <div><span>Subtotal</span><b>{formatCOP(total)}</b></div>
-          <div><span>Envío</span><span className="shipping-pending">Por coordinar</span></div>
-          <div className="summary-total"><span>Total estimado</span><b>{formatCOP(total)}</b></div>
-          <p>El envío se coordina con la tienda y no está incluido en este total. El checkout permite probar un pago simulado; no se cobra dinero real.</p>
-          <Link to="/checkout" className="button button-primary button-wide">Ir al pago simulado <ArrowRight size={17} /></Link>
+          <div><span>Envío</span><b>{formatCOP(SHIPPING_COST)}</b></div>
+          <div className="summary-total"><span>Total a pagar</span><b>{formatCOP(total + SHIPPING_COST)}</b></div>
+          <p>El envío tiene un costo fijo por pedido. El pago es una demostración: no se cobra dinero real.</p>
+          <Link to="/checkout" className="button button-primary button-wide">Proceder al pago <ArrowRight size={17} /></Link>
           <div className="cart-safe-note">◈ Pedido protegido · existencias verificadas al confirmar</div>
         </aside>
       </div>

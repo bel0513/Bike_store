@@ -68,6 +68,7 @@ add('GET', '/api/pedidos', async ({ env, user }) => ok(await pedidos.listPedidos
 add('GET', '/api/pedidos/:id', async ({ env, params, user }) => ok(await pedidos.getPedido(env, params.id, user)), A);
 add('POST', '/api/pedidos', async ({ env, request, user }) => ok(await pedidos.createPedido(env, await readJson(request), user), 201), A);
 add('PATCH', '/api/pedidos/:id/cancelar', async ({ env, params, user }) => ok(await pedidos.cancelPedido(env, params.id, user)), A);
+add('POST', '/api/pedidos/:id/pago-simulado', async ({ env, request, params, user }) => ok(await pedidos.pagarPedidoSimulado(env, params.id, await readJson(request), user)), A);
 add('POST', '/api/pedidos/:id/pagos', async ({ env, request, params }) => ok(await pedidos.confirmarPago(env, params.id, await readJson(request)), 201), ADMIN);
 
 function corsHeaders(request, env) {

@@ -22,3 +22,8 @@ export async function cancelPedido(id) {
 export async function confirmPayment(id, data) {
   return api(`/pedidos/${encodeURIComponent(id)}/pagos`, { method: 'POST', body: JSON.stringify(data) });
 }
+
+export async function payPedidoSimulado(id, data) {
+  const result = await api(`/pedidos/${encodeURIComponent(id)}/pago-simulado`, { method: 'POST', body: JSON.stringify(data) });
+  return result.data;
+}

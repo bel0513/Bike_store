@@ -14,6 +14,7 @@ import GoogleAuthCallback from './pages/GoogleAuthCallback';
 import CartPage from './pages/CartPage';
 import CheckoutPage from './pages/CheckoutPage';
 import OrderPage from './pages/OrderPage';
+import PaymentPage from './pages/PaymentPage';
 import OrdersPage from './pages/OrdersPage';
 import ProfilePage from './pages/ProfilePage';
 import AdminPage from './pages/AdminPage';
@@ -42,6 +43,7 @@ export default function App() {
       <Route element={<ProtectedRoute requiredRole="cliente" />}>
         <Route path="mi-perfil" element={<ProfilePage />} />
         <Route path="mis-pedidos" element={<OrdersPage />} />
+        <Route path="pedido/:id/pago" element={<PaymentPage />} />
         <Route path="pedido/:id" element={<OrderPage />} />
       </Route>
       <Route element={<ProtectedRoute requiredRole="administrador" />}>

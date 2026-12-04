@@ -7,6 +7,9 @@ import {
 const ESTADO_PENDIENTE = 'pendiente';
 const ESTADO_PAGADO = 'pagado';
 const ESTADO_CANCELADO = 'cancelado';
+// Costo de envío fijo por pedido (COP). Debe coincidir con SHIPPING_COST en frontend/src/utils/shipping.js
+const COSTO_ENVIO_COP = 15000;
+const COSTO_ENVIO_CENTS = COSTO_ENVIO_COP * 100;
 const METODOS_PAGO_SIMULADO = new Map([
   ['nequi', 'Nequi (simulado)'],
   ['pse', 'PSE (simulado)'],
@@ -18,8 +21,8 @@ const METODOS_PAGO_SIMULADO = new Map([
   ['otro', 'Otro método (simulado)']
 ]);
 
-const PEDIDO_COLUMNS = 'id_pedido, id_cliente, numero_orden, subtotal, total, departamento_envio, ciudad_envio, telefono_envio, estado';
-const pedidoOut = (row) => ({ ...row, subtotal: moneyOut(row.subtotal), total: moneyOut(row.total) });
+const PEDIDO_COLUMNS = 'id_pedido, id_cliente, numero_orden, subtotal, total, departamento_envio, ciudad_envio, direccion_envio, telefono_envio, costo_envio, estado';
+const pedidoOut = (row) => ({ ...row, subtotal: moneyOut(row.subtotal), costo_envio: moneyOut(row.costo_envio ?? 0), total: moneyOut(row.total) });
 
 function normalizeItems(items) {
   if (!Array.isArray(items) || items.length < 1 || items.length > 50) {
@@ -112,14 +115,15 @@ export async function getPedido(env, value, user) {
 export async function createPedido(env, input = {}, user) {
   if (user.tipo_usuario !== 'cliente') throw new AppError('Solo una cuenta de cliente puede crear pedidos', 403);
   const id_cliente = positiveId(user.id, 'id_cliente');
-  const departamento = requiredString(input.departamento_envio, 'departamento_envio', 100);
-  const ciudad = requiredString(input.ciudad_envio, 'ciudad_envio', 100);
-  const telefonoBody = optionalString(input.telefono_envio, 'telefono_envio', 30);
-  const methodKey = optionalString(input.metodo_pago_simulado, 'metodo_pago_simulado', 30)?.toLocaleLowerCase('es') || null;
-  if (methodKey && !METODOS_PAGO_SIMULADO.has(methodKey)) {
-    throw new AppError('metodo_pago_simulado debe ser una opción permitida de demostración', 400);
+  const text = (value) => (typeof value === 'string' ? value.trim() : '');
+  const departamento = text(input.departamento_envio);
+  const ciudad = text(input.ciudad_envio);
+  const direccion = text(input.direccion_envio);
+  if (!departamento || !ciudad || !direccion) throw new AppError('Debe ingresar una dirección de envío válida', 400);
+  if (departamento.length > 100 || ciudad.length > 100 || direccion.length > 255) {
+    throw new AppError('La dirección de envío es demasiado larga', 400);
   }
-  const simulatedMethod = methodKey ? METODOS_PAGO_SIMULADO.get(methodKey) : null;
+  const telefonoBody = optionalString(input.telefono_envio, 'telefono_envio', 30);
   const items = normalizeItems(input.items);
   const ids = [...new Set(items.map((i) => i.id_articulo))].sort((a, b) => a - b);
 
@@ -164,15 +168,18 @@ export async function createPedido(env, input = {}, user) {
     };
   });
 
-  const total = centsToSql(totalCents);
+  const subtotal = centsToSql(totalCents);
+  const costo_envio = centsToSql(COSTO_ENVIO_CENTS);
+  const total = centsToSql(totalCents + COSTO_ENVIO_CENTS);
   const numero_orden = orderNumber();
-  const estado = simulatedMethod ? ESTADO_PAGADO : ESTADO_PENDIENTE;
+  // El pedido nace "pendiente" (de pago); el pago se confirma en el paso siguiente.
+  const estado = ESTADO_PENDIENTE;
 
   // D1 no tiene transacciones interactivas: batch() ejecuta todo de forma atómica.
   // Si alguna reserva de stock deja unidades < 0, el CHECK de la tabla falla y se revierte todo.
   const statements = [
-    env.DB.prepare('INSERT INTO pedido (id_cliente, numero_orden, subtotal, total, departamento_envio, ciudad_envio, telefono_envio, estado) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(id_cliente, numero_orden, Number(total), Number(total), departamento, ciudad, telefono, estado)
+    env.DB.prepare('INSERT INTO pedido (id_cliente, numero_orden, subtotal, total, departamento_envio, ciudad_envio, direccion_envio, telefono_envio, costo_envio, estado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id_cliente, numero_orden, Number(subtotal), Number(total), departamento, ciudad, direccion, telefono, Number(costo_envio), estado)
   ];
   for (const line of lines) {
     statements.push(
@@ -180,12 +187,6 @@ export async function createPedido(env, input = {}, user) {
         .bind(numero_orden, line.id_articulo, line.nombre_producto, line.cantidad, Number(line.precio_unitario), Number(line.subtotal), line.color_seleccionado, line.talla_seleccionada),
       env.DB.prepare('UPDATE articulo SET unidades_disponibles = unidades_disponibles - ?, fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_articulo = ?')
         .bind(line.cantidad, line.id_articulo)
-    );
-  }
-  if (simulatedMethod) {
-    statements.push(
-      env.DB.prepare('INSERT INTO pago (id_pedido, importe, metodo_pago, referencia_transaccion) VALUES ((SELECT id_pedido FROM pedido WHERE numero_orden = ?), ?, ?, ?)')
-        .bind(numero_orden, Number(total), simulatedMethod, `SIMULADO-${numero_orden}`)
     );
   }
 
@@ -202,14 +203,16 @@ export async function createPedido(env, input = {}, user) {
   return {
     id_pedido: results[0].meta.last_row_id,
     numero_orden,
-    subtotal: total,
+    subtotal,
+    costo_envio,
     total,
     departamento_envio: departamento,
     ciudad_envio: ciudad,
+    direccion_envio: direccion,
     telefono_envio: telefono,
     estado,
-    pago: simulatedMethod ? { metodo_pago: simulatedMethod, referencia_transaccion: `SIMULADO-${numero_orden}` } : null,
-    pago_simulado: Boolean(simulatedMethod),
+    pago: null,
+    pago_simulado: false,
     articulos: lines
   };
 }
@@ -268,4 +271,31 @@ export async function confirmarPago(env, value, input = {}) {
     referencia_transaccion: referencia,
     estado_pedido: ESTADO_PAGADO
   };
+}
+
+// Segundo paso del checkout: el cliente elige un método de demostración y el pedido pasa a "pagado".
+// No hay cobro real: solo se guarda el nombre del método y una referencia "SIMULADO-...".
+export async function pagarPedidoSimulado(env, value, input = {}, user) {
+  if (user.tipo_usuario !== 'cliente') throw new AppError('Solo una cuenta de cliente puede pagar pedidos', 403);
+  const id_pedido = positiveId(value, 'id_pedido');
+  const methodKey = optionalString(input.metodo_pago_simulado, 'metodo_pago_simulado', 30)?.toLocaleLowerCase('es') || null;
+  if (!methodKey || !METODOS_PAGO_SIMULADO.has(methodKey)) throw new AppError('Elige un método de pago de demostración', 400);
+  const metodo = METODOS_PAGO_SIMULADO.get(methodKey);
+
+  const order = await env.DB.prepare('SELECT id_pedido, numero_orden, total, estado FROM pedido WHERE id_pedido = ? AND id_cliente = ?')
+    .bind(id_pedido, user.id).first();
+  if (!order) throw new AppError('Pedido no encontrado', 404);
+  if (order.estado !== ESTADO_PENDIENTE) throw new AppError('Solo se puede pagar un pedido pendiente', 409);
+  const existing = await env.DB.prepare('SELECT id_pago FROM pago WHERE id_pedido = ? LIMIT 1').bind(id_pedido).first();
+  if (existing) throw new AppError('El pedido ya tiene un pago registrado', 409);
+
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO pago (id_pedido, importe, metodo_pago, referencia_transaccion)
+       SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM pedido WHERE id_pedido = ? AND estado = 'pendiente')`
+    ).bind(id_pedido, Number(order.total), metodo, `SIMULADO-${order.numero_orden}`, id_pedido),
+    env.DB.prepare('UPDATE pedido SET estado = ? WHERE id_pedido = ? AND estado = ?').bind(ESTADO_PAGADO, id_pedido, ESTADO_PENDIENTE)
+  ]);
+  if (!results[0].meta.changes) throw new AppError('Solo se puede pagar un pedido pendiente', 409);
+  return getPedido(env, id_pedido, user);
 }

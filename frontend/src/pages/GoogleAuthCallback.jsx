@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { AlertCircle, Loader } from 'lucide-react';
+import { safeStorage } from '../utils/storage';
 
 export default function GoogleAuthCallback() {
   const [searchParams] = useSearchParams();
@@ -9,9 +10,12 @@ export default function GoogleAuthCallback() {
   const { googleLogin, isAuthenticated } = useAuth();
   const [status, setStatus] = useState('loading'); // loading | success | error
   const [error, setError] = useState('');
+  const handled = useRef(false); // evita verificar dos veces el mismo token
 
   useEffect(() => {
     async function handleCallback() {
+      if (handled.current) return;
+      handled.current = true;
       const token = searchParams.get('token');
       const userParam = searchParams.get('user');
 
@@ -35,9 +39,12 @@ export default function GoogleAuthCallback() {
         if (result.ok && result.user) {
           setStatus('success');
           // Redirigir según tipo de usuario
-          const destination = result.user.rol === 'admin' 
-            ? '/admin/articulos' 
-            : (result.isNewUser ? '/' : '/mis-pedidos');
+          const next = safeStorage.getItem('bikego_post_login');
+          safeStorage.removeItem('bikego_post_login');
+          const safeNext = typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') ? next : null;
+          const destination = result.user.rol === 'admin'
+            ? '/admin/articulos'
+            : (safeNext || (result.isNewUser ? '/' : '/mis-pedidos'));
           setTimeout(() => navigate(destination, { replace: true }), 500);
         } else {
           throw new Error(result.message || 'Error al autenticar con Google');
