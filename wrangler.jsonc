@@ -1,0 +1,39 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bike-store",
+  "main": "worker/index.js",
+  "compatibility_date": "2025-09-01",
+
+  // Frontend compilado (se genera con `npm run build`).
+  "assets": {
+    "directory": "./frontend/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // Estas rutas las atiende primero el Worker (API); el resto son archivos estáticos.
+    "run_worker_first": ["/api/*", "/auth/*", "/uploads/*"]
+  },
+
+  // Base de datos D1. Reemplaza TU_DATABASE_ID por el ID real
+  // (Cloudflare → Storage & databases → D1 → bikestore).
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bikestore",
+      "database_id": "d4947b82-e64f-4143-82cc-7403c090570e",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Imágenes subidas desde el panel de administración (opcional).
+  // 1) Crea el bucket: npx wrangler r2 bucket create bikego-imagenes
+  // 2) Quita los // de las siguientes líneas y vuelve a desplegar.
+  // "r2_buckets": [
+  //   { "binding": "IMAGES", "bucket_name": "bikego-imagenes" }
+  // ],
+
+  "vars": {
+    "JWT_EXPIRES_IN": "2h"
+  },
+
+  "observability": { "enabled": true }
+}

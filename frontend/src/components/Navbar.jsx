@@ -1,0 +1,38 @@
+import { useState } from 'react';
+import { Menu, ShoppingBag, UserRound, X } from 'lucide-react';
+import { Link, NavLink } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
+import { useCart } from '../context/CartContext';
+
+const links = [
+  { to: '/', label: 'Inicio', end: true },
+  { to: '/bicicletas', label: 'Bicicletas' },
+  { to: '/accesorios', label: 'Accesorios' },
+  { to: '/mantenimiento', label: 'Mantenimiento' },
+  { to: '/nosotros', label: 'Nosotros' },
+  { to: '/contacto', label: 'Contacto' }
+];
+
+export default function Navbar() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { user, isAdmin, logout } = useAuth();
+  const { itemCount } = useCart();
+  function closeMenu() { setMenuOpen(false); }
+
+  return (
+    <header className="site-header">
+      <div className="main-nav page-width">
+        <button type="button" className="mobile-menu-button icon-button" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={menuOpen} aria-controls="primary-navigation">{menuOpen ? <X size={21} /> : <Menu size={21} />}</button>
+        <Link to="/" className="brand" onClick={closeMenu} aria-label="BikeGo, rueda a tu manera"><img className="brand-image" src="/images/bikego-logo.png" alt="BikeGo" /></Link>
+        <nav id="primary-navigation" className={`category-nav ${menuOpen ? 'open' : ''}`} aria-label="Navegación principal">
+          {links.map(({ to, label, end }) => <NavLink key={to} to={to} end={end} onClick={closeMenu}>{label}</NavLink>)}
+        </nav>
+        <div className="nav-actions">
+          {user ? <Link className="nav-user" to={isAdmin ? '/admin/articulos' : '/mi-perfil'} title={user.nombre_completo || user.nombre} onClick={closeMenu}>{user.avatar_url ? <img className="nav-avatar" src={user.avatar_url} alt="" referrerPolicy="no-referrer" /> : <UserRound size={19} />}<span>{isAdmin ? 'Administrar' : 'Mi cuenta'}</span></Link> : <Link className="nav-user" to="/login" onClick={closeMenu}><UserRound size={19} /><span>Ingresar</span></Link>}
+          {user && <button className="nav-logout" onClick={() => { closeMenu(); logout(); }}>Salir</button>}
+          <Link to="/carrito" className="cart-link" aria-label={`Carrito, ${itemCount} productos`} onClick={closeMenu}><ShoppingBag size={20} /><span>Carrito</span><b>{itemCount}</b></Link>
+        </div>
+      </div>
+    </header>
+  );
+}
