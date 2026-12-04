@@ -6,7 +6,11 @@ const { authenticate, requireAdmin } = require('../middlewares/auth.middleware')
 const router = express.Router();
 
 router.get('/', controller.list);
+// Rutas de administrador: deben ir antes de '/:id' para que "admin" no se tome como un id.
+router.get('/admin/todos', authenticate, requireAdmin, controller.listAdmin);
+router.get('/admin/:id', authenticate, requireAdmin, controller.getByIdAdmin);
 router.get('/:id', controller.getById);
+router.patch('/:id/estado', authenticate, requireAdmin, controller.setEstado);
 router.post('/', authenticate, requireAdmin, controller.create);
 router.put('/:id', authenticate, requireAdmin, controller.update);
 router.put('/:id/imagen', authenticate, requireAdmin, express.raw({ type: IMAGE_MIME_TYPES, limit: MAX_IMAGE_BYTES }), controller.uploadImage);

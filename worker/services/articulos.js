@@ -63,22 +63,48 @@ export async function getArticuloById(env, value) {
   return { ...out(row), imagenes: results };
 }
 
+// --- Vistas de administrador: incluyen artículos inactivos y el campo "activo". ---
+const ADMIN_COLUMNS = `${COLUMNS}, activo`;
+
+export async function listArticulosAdmin(env) {
+  const { results } = await env.DB.prepare(`SELECT ${ADMIN_COLUMNS}, ${IMAGE_COLUMN} FROM articulo ORDER BY activo DESC, id_articulo DESC`).all();
+  return results.map(out);
+}
+
+export async function getArticuloAdminById(env, value) {
+  const id = positiveId(value, 'id_articulo');
+  const row = await env.DB.prepare(`SELECT ${ADMIN_COLUMNS}, ${IMAGE_COLUMN} FROM articulo WHERE id_articulo = ? LIMIT 1`).bind(id).first();
+  if (!row) throw new AppError('Artículo no encontrado', 404);
+  const { results } = await env.DB.prepare('SELECT id_imagen, ruta, orden FROM articulo_imagen WHERE id_articulo = ? ORDER BY orden, id_imagen').bind(id).all();
+  return { ...out(row), imagenes: results };
+}
+
+// Cambia el estado sin borrar nada: el historial de pedidos y los datos se conservan.
+export async function setArticuloEstado(env, value, activo) {
+  const id = positiveId(value, 'id_articulo');
+  if (typeof activo !== 'boolean') throw new AppError('activo debe ser true o false', 400);
+  await getArticuloAdminById(env, id);
+  await env.DB.prepare('UPDATE articulo SET activo = ?, fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_articulo = ?').bind(activo ? 1 : 0, id).run();
+  return getArticuloAdminById(env, id);
+}
+
 export async function createArticulo(env, input, adminId) {
   const data = validateArticle(input);
   const id_admin = positiveId(adminId, 'id_admin');
   const result = await env.DB.prepare(
     'INSERT INTO articulo (id_admin, nombre, descripcion, categoria, marca, talla, colores_disponibles, tallas_disponibles, precio, unidades_disponibles) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
   ).bind(id_admin, data.nombre, data.descripcion, data.categoria, data.marca, data.talla, data.colores_disponibles, data.tallas_disponibles, data.precio, data.unidades_disponibles).run();
-  return getArticuloById(env, result.meta.last_row_id);
+  return getArticuloAdminById(env, result.meta.last_row_id);
 }
 
 export async function updateArticulo(env, value, input) {
   const id = positiveId(value, 'id_articulo');
   const data = validateArticle(input);
+  await getArticuloAdminById(env, id);
   await env.DB.prepare(
-    'UPDATE articulo SET nombre = ?, descripcion = ?, categoria = ?, marca = ?, talla = ?, colores_disponibles = ?, tallas_disponibles = ?, precio = ?, unidades_disponibles = ?, fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_articulo = ? AND activo = 1'
+    'UPDATE articulo SET nombre = ?, descripcion = ?, categoria = ?, marca = ?, talla = ?, colores_disponibles = ?, tallas_disponibles = ?, precio = ?, unidades_disponibles = ?, fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_articulo = ?'
   ).bind(data.nombre, data.descripcion, data.categoria, data.marca, data.talla, data.colores_disponibles, data.tallas_disponibles, data.precio, data.unidades_disponibles, id).run();
-  return getArticuloById(env, id);
+  return getArticuloAdminById(env, id);
 }
 
 async function rutasOf(env, id) {
@@ -88,7 +114,7 @@ async function rutasOf(env, id) {
 
 export async function setArticuloImagen(env, value, request) {
   const id = positiveId(value, 'id_articulo');
-  await getArticuloById(env, id);
+  await getArticuloAdminById(env, id);
   const store = bucket(env);
   const { bytes, type } = await readImage(request);
   const filename = `${id}-${crypto.randomUUID()}.${type.ext}`;
@@ -104,12 +130,12 @@ export async function setArticuloImagen(env, value, request) {
     await store.delete(R2_PREFIX + filename).catch(() => {});
     throw error;
   }
-  return getArticuloById(env, id);
+  return getArticuloAdminById(env, id);
 }
 
 export async function addArticuloImagen(env, value, request) {
   const id = positiveId(value, 'id_articulo');
-  await getArticuloById(env, id);
+  await getArticuloAdminById(env, id);
   const store = bucket(env);
   const { bytes, type } = await readImage(request);
   const count = await env.DB.prepare('SELECT COUNT(*) AS total, COALESCE(MAX(orden), -1) AS max_orden FROM articulo_imagen WHERE id_articulo = ?').bind(id).first();
@@ -122,27 +148,27 @@ export async function addArticuloImagen(env, value, request) {
     await store.delete(R2_PREFIX + filename).catch(() => {});
     throw error;
   }
-  return getArticuloById(env, id);
+  return getArticuloAdminById(env, id);
 }
 
 export async function removeArticuloImagen(env, value) {
   const id = positiveId(value, 'id_articulo');
-  await getArticuloById(env, id);
+  await getArticuloAdminById(env, id);
   const old = await rutasOf(env, id);
   await env.DB.prepare('DELETE FROM articulo_imagen WHERE id_articulo = ?').bind(id).run();
   await removeFiles(env, old);
-  return getArticuloById(env, id);
+  return getArticuloAdminById(env, id);
 }
 
 export async function removeArticuloImagenById(env, articleValue, imageValue) {
   const id = positiveId(articleValue, 'id_articulo');
   const imageId = positiveId(imageValue, 'id_imagen');
-  await getArticuloById(env, id);
+  await getArticuloAdminById(env, id);
   const row = await env.DB.prepare('SELECT ruta FROM articulo_imagen WHERE id_imagen = ? AND id_articulo = ?').bind(imageId, id).first();
   if (!row) throw new AppError('Imagen no encontrada', 404);
   await env.DB.prepare('DELETE FROM articulo_imagen WHERE id_imagen = ? AND id_articulo = ?').bind(imageId, id).run();
   await removeFiles(env, [row.ruta]);
-  return getArticuloById(env, id);
+  return getArticuloAdminById(env, id);
 }
 
 export async function deleteArticulo(env, value) {

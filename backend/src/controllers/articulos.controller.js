@@ -16,6 +16,32 @@ async function getById(req, res, next) {
   }
 }
 
+async function listAdmin(req, res, next) {
+  try {
+    return res.json({ ok: true, data: await articulosService.listArticulosAdmin() });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function getByIdAdmin(req, res, next) {
+  try {
+    return res.json({ ok: true, data: await articulosService.getArticuloAdminById(req.params.id) });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function setEstado(req, res, next) {
+  try {
+    const data = await articulosService.setArticuloEstado(req.params.id, req.body?.activo);
+    const message = Number(data.activo) === 1 ? 'Artículo activado: ya se muestra en la tienda' : 'Artículo inactivado: se oculta de la tienda y se conserva el historial';
+    return res.json({ ok: true, message, data });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 async function create(req, res, next) {
   try {
     const data = await articulosService.createArticulo(req.body, req.user.id);
@@ -82,4 +108,4 @@ async function removeImageById(req, res, next) {
   }
 }
 
-module.exports = { list, getById, create, update, remove, uploadImage, removeImage, addImage, removeImageById };
+module.exports = { list, getById, listAdmin, getByIdAdmin, setEstado, create, update, remove, uploadImage, removeImage, addImage, removeImageById };

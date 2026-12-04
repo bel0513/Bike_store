@@ -25,7 +25,10 @@ API con Express 5, MySQL, bcrypt y JWT. Usa directamente el modelo `cliente`, `t
 | GET | `/api/articulos/:id` | Público | Consulta un artículo con sus opciones configuradas |
 | POST | `/api/articulos` | Administrador | Crea un artículo y stock inicial |
 | PUT | `/api/articulos/:id` | Administrador | Reemplaza los datos editables y las existencias |
-| DELETE | `/api/articulos/:id` | Administrador | Elimina un artículo si no aparece en pedidos |
+| GET | `/api/articulos/admin/todos` | Administrador | Inventario completo: artículos activos **e inactivos**, con `activo` y existencias |
+| GET | `/api/articulos/admin/:id` | Administrador | Consulta un artículo aunque esté inactivo (para editarlo) |
+| PATCH | `/api/articulos/:id/estado` | Administrador | Activa o inactiva un artículo. Body: `{ "activo": true \| false }`. Inactivar lo oculta de la tienda sin borrar datos ni historial |
+| DELETE | `/api/articulos/:id` | Administrador | (Heredado; el panel ya no lo usa) Elimina un artículo si no aparece en pedidos; si aparece, lo archiva |
 | GET | `/api/pedidos` | JWT | Clientes ven los propios; administradores ven todos |
 | GET | `/api/pedidos/:id` | Propietario o administrador | Consulta pedido y detalle |
 | POST | `/api/pedidos` | Cliente | Crea un pedido y reserva stock en una transacción |
@@ -90,7 +93,7 @@ Crear artículo (con token de administrador):
 }
 ```
 
-`categoria` admite las cuatro categorías de bicicletas (`carretera`, `urbana`, `eléctrica`, `montaña`) y ocho categorías de accesorios (`cascos`, `guantes`, `luces`, `candados`, `herramientas`, `bolsos-y-alforjas`, `portabotellas-y-botellas`, `ropa-ciclista`). Si se omite, queda `urbana`. `marca` (máximo 100 caracteres) y `talla` (máximo 20) son opcionales; si se omiten, llegan como `null`. `colores_disponibles` y `tallas_disponibles` aceptan listas separadas por comas/semicolons, con un máximo de 20 opciones por campo. El atributo histórico `talla` y sus filtros se conservan. Si no hay lista de tallas, `talla` se admite como opción única. No existe tabla separada de inventario: las existencias viven en `articulo.unidades_disponibles` y se comparten entre variantes; no se lleva stock por color/talla. Un artículo usado en un detalle de pedido no se puede borrar por la llave foránea; actualízalo en su lugar.
+`categoria` admite las cuatro categorías de bicicletas (`carretera`, `urbana`, `eléctrica`, `montaña`) y ocho categorías de accesorios (`cascos`, `guantes`, `luces`, `candados`, `herramientas`, `bolsos-y-alforjas`, `portabotellas-y-botellas`, `ropa-ciclista`). Es obligatoria. `marca` (máximo 100 caracteres) y `talla` (máximo 20) son opcionales; si se omiten, llegan como `null`. `colores_disponibles` y `tallas_disponibles` aceptan listas separadas por comas/semicolons, con un máximo de 20 opciones por campo. El atributo histórico `talla` y sus filtros se conservan. Si no hay lista de tallas, `talla` se admite como opción única. No existe tabla separada de inventario: las existencias viven en `articulo.unidades_disponibles` y se comparten entre variantes; no se lleva stock por color/talla. Un artículo usado en un detalle de pedido no se puede borrar por la llave foránea; actualízalo en su lugar.
 
 ## Crear y cancelar pedidos
 

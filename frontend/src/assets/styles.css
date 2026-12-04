@@ -378,6 +378,11 @@ img { display: block; max-width: 100%; }
 .admin-article-copy b { overflow: hidden; color: var(--navy); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .admin-article-copy small { color: var(--muted); font-size: 9px; }
 .admin-article-copy strong { color: var(--purple); font-size: 10px; }
+.admin-badges { display: flex; flex-wrap: wrap; gap: 5px; }
+.status-activo { color: #1d7a4d; background: #e6f6ee; }
+.status-inactivo { color: #6b6880; background: #eeedf3; }
+.status-agotado { color: #a53d54; background: #fff0f2; }
+.admin-article.is-inactive img, .admin-article.is-inactive .admin-article-copy b { opacity: .55; }
 .admin-item-actions { display: flex; gap: 4px; }
 .admin-item-actions .icon-button { width: 30px; height: 30px; border-radius: 6px; color: var(--violet); background: #f5f3ff; }
 .admin-item-actions .icon-button.danger { color: var(--red); background: #fff3f5; }

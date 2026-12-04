@@ -10,6 +10,22 @@ export async function getArticulo(id) {
   return result.data;
 }
 
+// Vistas de administrador: incluyen artículos inactivos.
+export async function getArticulosAdmin() {
+  const result = await api('/articulos/admin/todos');
+  return result.data || [];
+}
+
+export async function getArticuloAdmin(id) {
+  const result = await api(`/articulos/admin/${encodeURIComponent(id)}`);
+  return result.data;
+}
+
+export async function setArticuloEstado(id, activo) {
+  const result = await api(`/articulos/${encodeURIComponent(id)}/estado`, { method: 'PATCH', body: JSON.stringify({ activo }) });
+  return result.data;
+}
+
 export async function createArticulo(data) {
   const result = await api('/articulos', { method: 'POST', body: JSON.stringify(data) });
   return result.data;

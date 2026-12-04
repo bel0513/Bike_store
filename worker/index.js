@@ -45,7 +45,17 @@ for (const prefix of ['/auth', '/api/auth']) {
 
 // --- Artículos
 add('GET', '/api/articulos', async ({ env }) => ok(await articulos.listArticulos(env)));
+add('GET', '/api/articulos/admin/todos', async ({ env }) => ok(await articulos.listArticulosAdmin(env)), ADMIN);
+add('GET', '/api/articulos/admin/:id', async ({ env, params }) => ok(await articulos.getArticuloAdminById(env, params.id)), ADMIN);
 add('GET', '/api/articulos/:id', async ({ env, params }) => ok(await articulos.getArticuloById(env, params.id)));
+add('PATCH', '/api/articulos/:id/estado', async ({ env, request, params }) => {
+  const body = await readJson(request);
+  const data = await articulos.setArticuloEstado(env, params.id, body?.activo);
+  const message = Number(data.activo) === 1
+    ? 'Artículo activado: ya se muestra en la tienda'
+    : 'Artículo inactivado: se oculta de la tienda y se conserva el historial';
+  return json({ ok: true, message, data });
+}, ADMIN);
 add('POST', '/api/articulos', async ({ env, request, user }) => ok(await articulos.createArticulo(env, await readJson(request), user.id), 201), ADMIN);
 add('PUT', '/api/articulos/:id', async ({ env, request, params }) => ok(await articulos.updateArticulo(env, params.id, await readJson(request))), ADMIN);
 add('PUT', '/api/articulos/:id/imagen', async ({ env, request, params }) => ok(await articulos.setArticuloImagen(env, params.id, request)), ADMIN);

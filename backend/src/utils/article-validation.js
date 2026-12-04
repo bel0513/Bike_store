@@ -26,10 +26,22 @@ function normalizeOptionList(value, field, maxOptionLength) {
   return options.length ? options.join(', ') : null;
 }
 
+// Mensajes claros para datos erróneos (HU: precio <= 0 o stock negativo se rechazan).
+function rejectInvalidNumbers(input) {
+  const hasValue = (v) => (typeof v === 'number' || typeof v === 'string') && String(v).trim() !== '';
+  if (hasValue(input.precio) && Number.isFinite(Number(input.precio)) && Number(input.precio) <= 0) {
+    throw new AppError('precio debe ser mayor que 0', 400);
+  }
+  if (hasValue(input.unidades_disponibles) && Number.isFinite(Number(input.unidades_disponibles)) && Number(input.unidades_disponibles) < 0) {
+    throw new AppError('unidades_disponibles no puede ser negativo', 400);
+  }
+}
+
 function validateArticle(input = {}) {
+  rejectInvalidNumbers(input);
   const nombre = requiredString(input.nombre, 'nombre', 150);
   const descripcion = optionalString(input.descripcion, 'descripcion', 10000);
-  const categoria = requiredString(input.categoria || 'urbana', 'categoria', 30).toLocaleLowerCase('es');
+  const categoria = requiredString(input.categoria, 'categoria', 30).toLocaleLowerCase('es');
   if (!CATEGORIAS_ARTICULO.has(categoria)) {
     throw new AppError(`categoria debe ser una de: ${[...CATEGORIAS_ARTICULO].join(', ')}`, 400);
   }

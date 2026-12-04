@@ -1,6 +1,8 @@
 process.env.DB_HOST ||= '127.0.0.1';
 process.env.DB_USER ||= 'test';
 process.env.DB_NAME ||= 'bike_store_test';
+process.env.GOOGLE_CLIENT_ID ||= 'test-client-id';
+process.env.GOOGLE_CLIENT_SECRET ||= 'test-client-secret';
 process.env.JWT_SECRET ||= 'test-secret-only-for-unit-tests-32-characters';
 
 const test = require('node:test');
