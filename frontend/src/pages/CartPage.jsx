@@ -15,7 +15,10 @@ function RecommendationCard({ article, onAdd }) {
 }
 
 export default function CartPage() {
-  const { items, total, setQuantity, removeItem, addItem } = useCart();
+  const { items, total, setQuantity, removeItem, addItem, clearCart } = useCart();
+  function emptyCart() {
+    if (window.confirm('¿Vaciar el carrito? Se quitarán todos los productos.')) clearCart();
+  }
   const [recommendations, setRecommendations] = useState([]);
 
   useEffect(() => {
@@ -46,7 +49,7 @@ export default function CartPage() {
               <div className="cart-item-total"><strong>{formatCOP(Number(item.precio) * Number(item.cantidad))}</strong><button onClick={() => removeItem(item.cart_key)} aria-label={`Quitar ${item.nombre}${item.color_seleccionado ? ` color ${item.color_seleccionado}` : ''}${item.talla_seleccionada ? ` talla ${item.talla_seleccionada}` : ''}`}><Trash2 size={16} /></button></div>
             </article>;
           })}
-          <Link className="continue-shopping" to="/bicicletas">← Seguir comprando</Link>
+          <div className="cart-footer-actions"><Link className="continue-shopping" to="/bicicletas">← Seguir comprando</Link><button type="button" className="clear-cart" onClick={emptyCart}><Trash2 size={14} /> Vaciar carrito</button></div>
         </section>
         <aside className="cart-summary">
           <h2>Resumen del pedido</h2>
