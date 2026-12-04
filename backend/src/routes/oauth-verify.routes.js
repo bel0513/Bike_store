@@ -21,12 +21,15 @@ router.post('/google/verify', async (req, res, next) => {
     
     // Buscar o crear el usuario en la BD
     let [existing] = await pool.execute(
-      'SELECT id_cliente, nombre_completo, correo, avatar_url FROM cliente WHERE correo = ? LIMIT 1',
+      'SELECT id_cliente, nombre_completo, correo, avatar_url, activo FROM cliente WHERE correo = ? LIMIT 1',
       [correo.toLowerCase()]
     );
 
     let dbUser;
     if (existing.length > 0) {
+      if (Number(existing[0].activo) === 0) {
+        return res.status(403).json({ ok: false, message: 'Tu cuenta está inactiva. Contacta al administrador.' });
+      }
       dbUser = existing[0];
       // Actualizar avatar si viene diferente
       if (avatar_url && avatar_url !== dbUser.avatar_url) {

@@ -4,6 +4,7 @@ import { authenticate, requireAdmin } from './lib/crypto.js';
 import * as auth from './services/auth.js';
 import * as articulos from './services/articulos.js';
 import * as pedidos from './services/pedidos.js';
+import * as usuarios from './services/usuarios.js';
 import * as oauth from './services/oauth.js';
 
 const routes = [];
@@ -67,6 +68,25 @@ add('DELETE', '/api/articulos/:id', async ({ env, params }) => {
   const message = data.archivado
     ? 'El artículo tiene pedidos asociados, por eso se archivó: ya no se muestra en la tienda y el historial se conserva'
     : 'Artículo eliminado';
+  return json({ ok: true, message, data });
+}, ADMIN);
+
+// --- Usuarios (solo administrador)
+add('GET', '/api/usuarios', async ({ env }) => ok(await usuarios.listUsuarios(env)), ADMIN);
+add('PATCH', '/api/usuarios/:tipo/:id/rol', async ({ env, request, params, user }) => {
+  const body = await readJson(request);
+  const data = await usuarios.setUsuarioRol(env, user, params.tipo, params.id, body?.rol);
+  const message = data.rol === 'administrador'
+    ? 'Rol actualizado: la cuenta ahora tiene permisos de administrador (aplican en su próximo inicio de sesión)'
+    : 'Rol actualizado: la cuenta ya no tiene permisos de administrador';
+  return json({ ok: true, message, data });
+}, ADMIN);
+add('PATCH', '/api/usuarios/:tipo/:id/estado', async ({ env, request, params, user }) => {
+  const body = await readJson(request);
+  const data = await usuarios.setUsuarioEstado(env, user, params.tipo, params.id, body?.activo);
+  const message = data.activo === 1
+    ? 'Cuenta activada: el usuario puede volver a iniciar sesión'
+    : 'Cuenta inactivada: el usuario ya no puede iniciar sesión y se conserva su historial';
   return json({ ok: true, message, data });
 }, ADMIN);
 

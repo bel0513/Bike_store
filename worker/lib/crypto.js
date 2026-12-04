@@ -109,6 +109,14 @@ export async function authenticate(request, env) {
     throw new AppError('El token no corresponde a un usuario válido', 401);
   }
   const isAdmin = payload.tipo_usuario === 'administrador';
+  // El token solo prueba quién inició sesión. Se consulta la base de datos en cada petición para que
+  // inactivar una cuenta o quitarle el rol de administrador surta efecto de inmediato.
+  const account = isAdmin
+    ? await env.DB.prepare('SELECT activo, revocado FROM administrador WHERE id_admin = ? LIMIT 1').bind(payload.id_admin).first()
+    : await env.DB.prepare('SELECT activo, 0 AS revocado FROM cliente WHERE id_cliente = ? LIMIT 1').bind(payload.id_cliente).first();
+  if (!account || Number(account.activo) !== 1 || Number(account.revocado) !== 0) {
+    throw new AppError('Tu cuenta está inactiva o ya no tiene acceso', 401);
+  }
   return {
     id: isAdmin ? payload.id_admin : payload.id_cliente,
     tipo_usuario: payload.tipo_usuario,

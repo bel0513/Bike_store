@@ -6,6 +6,7 @@ API con Express 5, MySQL, bcrypt y JWT. Usa directamente el modelo `cliente`, `t
 
 1. Si la base todavía no tiene `articulo.categoria`, ejecuta [`../sql/migrations/2026-11-18-add-articulo-categoria.sql`](../sql/migrations/2026-11-18-add-articulo-categoria.sql). Después ejecuta [`../sql/migrations/2026-11-18-add-articulo-marca-talla.sql`](../sql/migrations/2026-11-18-add-articulo-marca-talla.sql) para agregar los campos opcionales de marca y talla; ambas migraciones preservan artículos y pedidos.
    Ejecuta también [`../sql/migrations/2026-11-18-add-articulo-variantes.sql`](../sql/migrations/2026-11-18-add-articulo-variantes.sql), que agrega opciones de color/talla y columnas de variante en los detalles existentes sin borrar datos.
+   Ejecuta además [`../sql/migrations/2026-11-24-add-articulo-activo.sql`](../sql/migrations/2026-11-24-add-articulo-activo.sql) (activar/inactivar artículos) y [`../sql/migrations/2026-12-03-add-usuario-estado-rol.sql`](../sql/migrations/2026-12-03-add-usuario-estado-rol.sql), que agrega el estado de cuenta (`activo`) y la revocación del rol de administrador (`revocado`). Es aditiva y repetible: todas las cuentas existentes quedan activas.
    Opcionalmente, después de preparar el esquema y tener al menos un administrador, ejecuta [`../sql/demo/2026-11-18-bicicletas-demostracion.sql`](../sql/demo/2026-11-18-bicicletas-demostracion.sql) para insertar cuatro bicicletas de muestra. Completa las opciones de esos productos solo cuando sus listas estén vacías; no cambia precios ni stock existentes. Precios, colores y tallas son ilustrativos/editables, no disponibilidad comercial confirmada.
    No ejecutes [`../sql/bike_store.sql`](../sql/bike_store.sql) para actualizar una base existente: incluye `DROP DATABASE IF EXISTS bike_store` y puede borrar todas las tablas y datos. Ese archivo sirve como referencia del esquema completo, no como migración.
 2. Copia `.env.example` como `.env` y completa los datos de tu MySQL. Genera `JWT_SECRET` con un valor aleatorio largo; no subas `.env` a Git ni lo compartas.
@@ -29,6 +30,9 @@ API con Express 5, MySQL, bcrypt y JWT. Usa directamente el modelo `cliente`, `t
 | GET | `/api/articulos/admin/:id` | Administrador | Consulta un artículo aunque esté inactivo (para editarlo) |
 | PATCH | `/api/articulos/:id/estado` | Administrador | Activa o inactiva un artículo. Body: `{ "activo": true \| false }`. Inactivar lo oculta de la tienda sin borrar datos ni historial |
 | DELETE | `/api/articulos/:id` | Administrador | (Heredado; el panel ya no lo usa) Elimina un artículo si no aparece en pedidos; si aparece, lo archiva |
+| GET | `/api/usuarios` | Administrador | Lista las cuentas (una fila por persona) con `nombre`, `correo`, `rol` (`cliente` \| `administrador`) y `activo` |
+| PATCH | `/api/usuarios/:tipo/:id/rol` | Administrador | Cambia el rol. Body: `{ "rol": "administrador" \| "cliente" }`. `:tipo` e `:id` son `tipo_usuario` e `id` tal como los devuelve el listado |
+| PATCH | `/api/usuarios/:tipo/:id/estado` | Administrador | Activa o inactiva una cuenta. Body: `{ "activo": true \| false }`. Una cuenta inactiva no puede iniciar sesión (ni con una sesión ya abierta) y su historial se conserva |
 | GET | `/api/pedidos` | JWT | Clientes ven los propios; administradores ven todos |
 | GET | `/api/pedidos/:id` | Propietario o administrador | Consulta pedido y detalle |
 | POST | `/api/pedidos` | Cliente | Crea un pedido y reserva stock en una transacción |
@@ -139,3 +143,13 @@ La suite local comprueba validación de IDs/importes, listas de opciones, conser
 ## Frontend de la tienda
 
 El frontend en `../frontend` presenta el catálogo con filtros por categoría, precio, marca y talla y consume `/api/articulos`, el registro/login de clientes y `/api/pedidos` para el checkout. La API valida los datos de artículos aunque el cliente se manipule; la interfaz no sustituye esa validación.
+
+## Gestión de usuarios: cómo funcionan los roles
+
+Las cuentas viven en dos tablas: `cliente` (los pedidos apuntan a ella) y `administrador` (los artículos apuntan a ella). Por eso cambiar el rol **no mueve ni borra filas**:
+
+- **Cliente → Administrador:** se crea la fila de `administrador` con el mismo correo y la misma contraseña; la fila de `cliente` y su historial de compras se conservan. La persona entra como administrador eligiendo "Administrador" en el login. No aplica a cuentas creadas solo con Google (no tienen contraseña).
+- **Administrador → Cliente:** la fila de `administrador` se marca `revocado = 1` (no se borra porque `articulo.id_admin` la referencia) y se crea la cuenta de cliente si no existía.
+- **Inactivar:** pone `activo = 0` en todas las filas de la persona. No puede iniciar sesión (con correo/contraseña ni con Google) y las sesiones abiertas dejan de funcionar en la siguiente petición, porque el middleware consulta la base de datos en cada solicitud.
+- Un administrador **no puede inactivarse ni cambiarse el rol a sí mismo**, así siempre queda al menos un administrador activo.
+- El rol "Soporte" mencionado en la HU **no está implementado**: no existen permisos definidos para él.

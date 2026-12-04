@@ -19,6 +19,9 @@ function fakeDb(articles) {
   const queries = [];
   pool.execute = async (sql, params = []) => {
     queries.push({ sql, params });
+    // Comprobación de cuenta activa que hace el middleware de autenticación.
+    if (/FROM administrador WHERE id_admin = \?/.test(sql)) return [[{ activo: 1, revocado: 0 }]];
+    if (/FROM cliente WHERE id_cliente = \?/.test(sql)) return [[{ activo: 1 }]];
     if (/FROM articulo_imagen/.test(sql) && /ORDER BY orden/.test(sql)) return [[]];
     if (/^SELECT .* FROM articulo ORDER BY/.test(sql)) return [articles];
     if (/^SELECT .* FROM articulo WHERE id_articulo = \? AND activo = 1/.test(sql)) {

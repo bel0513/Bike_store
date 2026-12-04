@@ -20,11 +20,12 @@ passport.use(new GoogleStrategy({
 
     // Buscar si ya existe un cliente con ese correo o google_id
     let [existingClient] = await pool.execute(
-      'SELECT id_cliente, nombre_completo, correo FROM cliente WHERE correo = ? LIMIT 1',
+      'SELECT id_cliente, nombre_completo, correo, activo FROM cliente WHERE correo = ? LIMIT 1',
       [email]
     );
 
     if (existingClient.length > 0) {
+      if (Number(existingClient[0].activo) === 0) return done(new Error('Tu cuenta está inactiva. Contacta al administrador.'));
       // Usuario ya registrado con este correo (autenticación tradicional)
       return done(null, {
         id: existingClient[0].id_cliente,
@@ -38,11 +39,12 @@ passport.use(new GoogleStrategy({
 
     // Verificar si ya tiene google_id asociado (cuenta mixta)
     const [withGoogleId] = await pool.execute(
-      'SELECT id_cliente, nombre_completo, correo FROM cliente WHERE google_id = ? LIMIT 1',
+      'SELECT id_cliente, nombre_completo, correo, activo FROM cliente WHERE google_id = ? LIMIT 1',
       [id]
     );
 
     if (withGoogleId.length > 0) {
+      if (Number(withGoogleId[0].activo) === 0) return done(new Error('Tu cuenta está inactiva. Contacta al administrador.'));
       return done(null, {
         id: withGoogleId[0].id_cliente,
         tipo_usuario: 'cliente',

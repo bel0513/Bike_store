@@ -39,7 +39,7 @@ test('el administrador usa y expone solo `email` para su correo', async () => {
 
     assert.equal(result.user.email, 'admin@example.com');
     assert.equal(Object.hasOwn(result.user, 'correo'), false);
-    assert.match(queries[0].sql, /WHERE email = \? LIMIT 1/);
+    assert.match(queries[0].sql, /WHERE email = \? AND revocado = 0 LIMIT 1/);
     assert.doesNotMatch(queries[0].sql, /\bcorreo\b/);
     assert.deepEqual(queries[0].values, ['admin@example.com']);
 

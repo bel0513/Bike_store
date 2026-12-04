@@ -1164,3 +1164,20 @@ img { display: block; max-width: 100%; }
 .address-option b { display: block; color: var(--navy); font-size: 11px; }
 .address-option small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; font-weight: 500; overflow-wrap: anywhere; }
 .payment-result-note .button { margin-top: 10px; }
+
+/* Gestión de usuarios (panel de administración) */
+.admin-users { display: grid; gap: 14px; }
+.admin-search { display: flex; align-items: center; gap: 8px; min-width: min(280px, 100%); padding: 0 12px; border: 1px solid #e3e0ec; border-radius: 8px; background: #fff; color: var(--muted); }
+.admin-search input { width: 100%; border: 0; outline: 0; padding: 10px 0; font-size: 12px; background: transparent; color: inherit; }
+.admin-users-table { display: grid; overflow-x: auto; border: 1px solid #f0eef4; border-radius: 10px; background: #fff; }
+.admin-users-row { display: grid; grid-template-columns: minmax(140px, 1.2fr) minmax(190px, 1.6fr) minmax(130px, 1fr) 90px 60px; align-items: center; gap: 12px; min-width: 640px; padding: 11px 14px; border-top: 1px solid #f0eef4; font-size: 11px; }
+.admin-users-row:first-child { border-top: 0; }
+.admin-users-head { color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; background: #faf9fc; }
+.admin-users-row b { overflow: hidden; color: var(--navy); text-overflow: ellipsis; white-space: nowrap; }
+.admin-users-mail { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.admin-users-row select { width: 100%; padding: 7px 8px; border: 1px solid #e3e0ec; border-radius: 6px; font-size: 11px; background: #fff; }
+.admin-users-row select:disabled, .admin-user-toggle:disabled { cursor: not-allowed; opacity: .5; }
+.admin-users-row.is-inactive b, .admin-users-row.is-inactive .admin-users-mail { opacity: .6; }
+.admin-user-toggle { width: 30px; height: 30px; border-radius: 6px; color: var(--violet); background: #f5f3ff; }
+.admin-user-toggle.danger { color: var(--red); background: #fff3f5; }
+.self-tag { color: var(--muted); font-weight: 400; }

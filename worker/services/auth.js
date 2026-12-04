@@ -53,10 +53,10 @@ export async function loginUser(env, input = {}) {
   let client = null;
   let admin = null;
   if (!tipo || tipo === 'cliente') {
-    client = await env.DB.prepare('SELECT id_cliente, nombre_completo, correo, hash_contrasena FROM cliente WHERE correo = ? LIMIT 1').bind(correo).first();
+    client = await env.DB.prepare('SELECT id_cliente, nombre_completo, correo, hash_contrasena, activo FROM cliente WHERE correo = ? LIMIT 1').bind(correo).first();
   }
   if (!tipo || tipo === 'administrador' || tipo === 'admin') {
-    admin = await env.DB.prepare('SELECT id_admin, nombre, email, hash_contrasena FROM administrador WHERE email = ? LIMIT 1').bind(correo).first();
+    admin = await env.DB.prepare('SELECT id_admin, nombre, email, hash_contrasena, activo FROM administrador WHERE email = ? AND revocado = 0 LIMIT 1').bind(correo).first();
   }
   if (client && admin && !tipo) throw new AppError('El correo identifica más de una cuenta; indica tipo_usuario', 409);
 
@@ -65,6 +65,8 @@ export async function loginUser(env, input = {}) {
   if (!row || !(await verifyPassword(password, row.hash_contrasena))) {
     throw new AppError('Correo o contraseña incorrectos', 401);
   }
+  // Se avisa de la suspensión solo después de verificar la contraseña, para no revelar qué correos existen.
+  if (Number(row.activo) === 0) throw new AppError('Tu cuenta está inactiva. Contacta al administrador.', 403);
   const user = publicUser(row, tipoEncontrado);
   return { user, token: await createToken({ ...row, ...user, tipo_usuario: tipoEncontrado }, env) };
 }

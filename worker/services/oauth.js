@@ -69,8 +69,10 @@ export async function googleCallback(env, request) {
     const nombre = [info.given_name, info.family_name].filter(Boolean).join(' ') || info.name || email;
     const avatar = info.picture || null;
 
-    let row = await env.DB.prepare('SELECT id_cliente, nombre_completo, correo, avatar_url FROM cliente WHERE google_id = ? LIMIT 1').bind(info.sub).first();
-    if (!row) row = await env.DB.prepare('SELECT id_cliente, nombre_completo, correo, avatar_url FROM cliente WHERE correo = ? LIMIT 1').bind(email).first();
+    let row = await env.DB.prepare('SELECT id_cliente, nombre_completo, correo, avatar_url, activo FROM cliente WHERE google_id = ? LIMIT 1').bind(info.sub).first();
+    if (!row) row = await env.DB.prepare('SELECT id_cliente, nombre_completo, correo, avatar_url, activo FROM cliente WHERE correo = ? LIMIT 1').bind(email).first();
+
+    if (row && Number(row.activo) === 0) return loginError(env, url, 'Tu cuenta está inactiva. Contacta al administrador.', clear);
 
     let nuevo = false;
     if (row) {
@@ -107,8 +109,9 @@ export async function googleVerify(env, input = {}) {
     throw new AppError('Token inválido o expirado', 401);
   }
   if (payload.tipo_usuario !== 'cliente' || !payload.id_cliente) throw new AppError('Token inválido o expirado', 401);
-  const row = await env.DB.prepare('SELECT id_cliente, nombre_completo, correo, avatar_url FROM cliente WHERE id_cliente = ? LIMIT 1').bind(payload.id_cliente).first();
+  const row = await env.DB.prepare('SELECT id_cliente, nombre_completo, correo, avatar_url, activo FROM cliente WHERE id_cliente = ? LIMIT 1').bind(payload.id_cliente).first();
   if (!row) throw new AppError('La cuenta ya no existe', 401);
+  if (Number(row.activo) === 0) throw new AppError('Tu cuenta está inactiva. Contacta al administrador.', 403);
   return {
     ok: true,
     token,

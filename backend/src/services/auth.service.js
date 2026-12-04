@@ -94,13 +94,13 @@ async function loginUser(input = {}) {
   let adminRows = [];
   if (!tipo || tipo === 'cliente') {
     [clientRows] = await pool.execute(
-      'SELECT id_cliente, nombre_completo, correo, hash_contrasena FROM cliente WHERE correo = ? LIMIT 1',
+      'SELECT id_cliente, nombre_completo, correo, hash_contrasena, activo FROM cliente WHERE correo = ? LIMIT 1',
       [correo]
     );
   }
   if (!tipo || tipo === 'administrador' || tipo === 'admin') {
     [adminRows] = await pool.execute(
-      'SELECT id_admin, nombre, email, hash_contrasena FROM administrador WHERE email = ? LIMIT 1',
+      'SELECT id_admin, nombre, email, hash_contrasena, activo FROM administrador WHERE email = ? AND revocado = 0 LIMIT 1',
       [correo]
     );
   }
@@ -112,6 +112,10 @@ async function loginUser(input = {}) {
   const row = adminRows[0] || clientRows[0];
   if (!row || !(await bcrypt.compare(password, row.hash_contrasena))) {
     throw new AppError('Correo o contraseña incorrectos', 401);
+  }
+  // Se avisa de la suspensión solo después de verificar la contraseña, para no revelar qué correos existen.
+  if (Number(row.activo) === 0) {
+    throw new AppError('Tu cuenta está inactiva. Contacta al administrador.', 403);
   }
 
   const user = publicUser(row, tipoEncontrado);
