@@ -82,6 +82,34 @@ export async function getCurrentUser(env, tokenUser) {
   return { ...publicUser(row, 'cliente'), direccion: row.direccion, telefono: row.telefono, avatar_url: row.avatar_url };
 }
 
+// Actualiza nombre, teléfono y dirección del cliente autenticado (HU "Mi perfil").
+// El correo no se modifica desde aquí: es el identificador de la cuenta.
+export async function updateProfile(env, tokenUser, input = {}) {
+  if (tokenUser.tipo_usuario !== 'cliente') throw new AppError('Solo las cuentas de cliente tienen perfil editable', 403);
+  const clean = (value) => (typeof value === 'string' ? value.trim() : '');
+  const nombre = clean(input.nombre_completo ?? input.nombre);
+  const direccion = clean(input.direccion);
+  const telefono = clean(input.telefono);
+
+  if (!nombre || !direccion || !telefono) throw new AppError('Por favor complete todos los campos obligatorios', 400);
+  if (nombre.length > 150) throw new AppError('El nombre no puede superar 150 caracteres', 400);
+  if (direccion.length > 255) throw new AppError('La dirección no puede superar 255 caracteres', 400);
+  const digits = telefono.replace(/\D/g, '');
+  if (telefono.length > 30 || !/^[+\d\s().-]+$/.test(telefono) || digits.length < 7 || digits.length > 15) {
+    throw new AppError('Ingresa un teléfono válido, de 7 a 15 dígitos', 400);
+  }
+
+  const exists = await env.DB.prepare('SELECT id_cliente FROM cliente WHERE id_cliente = ? LIMIT 1').bind(tokenUser.id).first();
+  if (!exists) throw new AppError('La cuenta ya no existe', 401);
+
+  await env.DB.batch([
+    env.DB.prepare('UPDATE cliente SET nombre_completo = ?, direccion = ? WHERE id_cliente = ?').bind(nombre, direccion, tokenUser.id),
+    env.DB.prepare('INSERT INTO telefono (id_cliente, telefono) VALUES (?, ?) ON CONFLICT(id_cliente) DO UPDATE SET telefono = excluded.telefono')
+      .bind(tokenUser.id, telefono)
+  ]);
+  return getCurrentUser(env, tokenUser);
+}
+
 // Crea el administrador inicial (equivale a startup/seedAdmin.js) si hay ADMIN_* configurados.
 let seeded = false;
 export async function ensureAdmin(env) {

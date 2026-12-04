@@ -25,16 +25,13 @@ export function googleLogin(token, user) {
   });
 }
 
-export function forgotPassword(correo) {
-  return api('/auth/forgot-password', {
-    method: 'POST',
-    body: JSON.stringify({ correo })
-  });
+export function getProfile() {
+  return api('/auth/me');
 }
 
-export function resetPassword(token, contrasena) {
-  return api('/auth/reset-password', {
-    method: 'POST',
-    body: JSON.stringify({ token, contrasena })
+export function updateProfile(data) {
+  return api('/auth/me', {
+    method: 'PUT',
+    body: JSON.stringify(data)
   });
 }

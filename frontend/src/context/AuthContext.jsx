@@ -31,6 +31,14 @@ export function AuthProvider({ children }) {
     return result;
   }
 
+  // Actualiza el usuario guardado en la sesión (p. ej. tras editar el perfil) sin cambiar el token.
+  function updateUser(changes) {
+    const merged = { ...user, ...changes };
+    saveSession(token, merged);
+    setUser(merged);
+    return merged;
+  }
+
   function logout() {
     clearSession();
     setToken(null);
@@ -46,6 +54,7 @@ export function AuthProvider({ children }) {
       login,
       register,
       googleLogin,
+      updateUser,
       logout
     }),
     [token, user]

@@ -15,6 +15,7 @@ import CartPage from './pages/CartPage';
 import CheckoutPage from './pages/CheckoutPage';
 import OrderPage from './pages/OrderPage';
 import OrdersPage from './pages/OrdersPage';
+import ProfilePage from './pages/ProfilePage';
 import AdminPage from './pages/AdminPage';
 import './assets/styles.css';
 
@@ -39,6 +40,7 @@ export default function App() {
         <Route index element={<CheckoutPage />} />
       </Route>
       <Route element={<ProtectedRoute requiredRole="cliente" />}>
+        <Route path="mi-perfil" element={<ProfilePage />} />
         <Route path="mis-pedidos" element={<OrdersPage />} />
         <Route path="pedido/:id" element={<OrderPage />} />
       </Route>

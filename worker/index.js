@@ -5,7 +5,6 @@ import * as auth from './services/auth.js';
 import * as articulos from './services/articulos.js';
 import * as pedidos from './services/pedidos.js';
 import * as oauth from './services/oauth.js';
-import * as recovery from './services/recovery.js';
 
 const routes = [];
 function add(method, pattern, handler, opts = {}) {
@@ -34,10 +33,8 @@ add('POST', '/api/auth/login', async ({ env, request }) => {
   return json({ ok: true, user: result.user, token: result.token });
 });
 add('GET', '/api/auth/me', async ({ env, user }) => json({ ok: true, user: await auth.getCurrentUser(env, user) }), A);
-add('POST', '/api/auth/forgot-password', async ({ env, request }) =>
-  json({ ok: true, ...(await recovery.requestPasswordReset(env, await readJson(request), request.url)) }));
-add('POST', '/api/auth/reset-password', async ({ env, request }) =>
-  json({ ok: true, ...(await recovery.resetPassword(env, await readJson(request))) }));
+add('PUT', '/api/auth/me', async ({ env, request, user }) =>
+  json({ ok: true, message: 'Perfil actualizado correctamente', user: await auth.updateProfile(env, user, await readJson(request)) }), A);
 add('POST', '/api/auth/google/verify', async ({ env, request }) => json(await oauth.googleVerify(env, await readJson(request))));
 
 // --- Google OAuth (el frontend usa /auth/google; se aceptan ambas rutas)
