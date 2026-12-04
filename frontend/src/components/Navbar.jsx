@@ -28,7 +28,7 @@ export default function Navbar() {
           {links.map(({ to, label, end }) => <NavLink key={to} to={to} end={end} onClick={closeMenu}>{label}</NavLink>)}
         </nav>
         <div className="nav-actions">
-          {user ? <Link className="nav-user" to={isAdmin ? '/admin/articulos' : '/mis-pedidos'} title={user.nombre_completo || user.nombre} onClick={closeMenu}><UserRound size={19} /><span>{isAdmin ? 'Administrar' : 'Mi cuenta'}</span></Link> : <Link className="nav-user" to="/login" onClick={closeMenu}><UserRound size={19} /><span>Ingresar</span></Link>}
+          {user ? <Link className="nav-user" to={isAdmin ? '/admin/articulos' : '/mis-pedidos'} title={user.nombre_completo || user.nombre} onClick={closeMenu}>{user.avatar_url ? <img className="nav-avatar" src={user.avatar_url} alt="" referrerPolicy="no-referrer" /> : <UserRound size={19} />}<span>{isAdmin ? 'Administrar' : 'Mi cuenta'}</span></Link> : <Link className="nav-user" to="/login" onClick={closeMenu}><UserRound size={19} /><span>Ingresar</span></Link>}
           {user && <button className="nav-logout" onClick={() => { closeMenu(); logout(); }}>Salir</button>}
           <Link to="/carrito" className="cart-link" aria-label={`Carrito, ${itemCount} productos`} onClick={closeMenu}><ShoppingBag size={20} /><span>Carrito</span><b>{itemCount}</b></Link>
         </div>

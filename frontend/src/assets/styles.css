@@ -1119,5 +1119,5 @@ img { display: block; max-width: 100%; }
 
 .about-team-intro { margin: 0 0 14px; max-width: 70ch; color: #5c5870; font-size: 13px; line-height: 1.6; }
 
-.auth-forgot { display: block; margin: -4px 0 2px; text-align: right; color: var(--violet); font-size: 10px; font-weight: 700; }
-.auth-forgot:hover { text-decoration: underline; }
+/* Foto de perfil (Google) en el menú */
+.nav-avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; display: block; flex-shrink: 0; border: 2px solid rgba(255, 255, 255, 0.4); }
