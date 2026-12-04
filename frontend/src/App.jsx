@@ -4,6 +4,7 @@ import { CartProvider } from './context/CartContext';
 import StoreLayout from './components/StoreLayout';
 import ScrollToTop from './components/ScrollToTop';
 import ProtectedRoute from './components/ProtectedRoute';
+import StartupIntro from './components/StartupIntro';
 import HomePage from './pages/HomePage';
 import CategoryPage from './pages/CategoryPage';
 import ProductPage from './pages/ProductPage';
@@ -21,34 +22,37 @@ import AdminPage from './pages/AdminPage';
 import './assets/styles.css';
 
 export default function App() {
-  return <BrowserRouter><ScrollToTop /><AuthProvider><CartProvider><Routes>
-    <Route element={<StoreLayout />}>
-      <Route index element={<HomePage />} />
-      <Route path="bicicletas" element={<CategoryPage family="bicycle" />} />
-      <Route path="accesorios" element={<CategoryPage family="accessory" />} />
-      <Route path="catalogo" element={<CategoryPage allCategories />} />
-      <Route path="categoria/:slug" element={<CategoryPage />} />
-      <Route path="articulo/:id" element={<ProductPage />} />
-      <Route path="nosotros" element={<AboutPage />} />
-      <Route path="contacto" element={<ContactPage />} />
-      <Route path="mantenimiento" element={<MaintenancePage />} />
-      <Route path="login" element={<LoginPage />} />
-      <Route path="registro" element={<SignupPage />} />
-      <Route path="olvide-contrasena" element={<ForgotPasswordPage />} />
-      <Route path="restablecer-contrasena" element={<ResetPasswordPage />} />
-      <Route path="auth/google/callback" element={<GoogleAuthCallback />} />
-      <Route path="carrito" element={<CartPage />} />
-      <Route path="checkout" element={<ProtectedRoute requiredRole="cliente" />}>
-        <Route index element={<CheckoutPage />} />
+  return <>
+    <StartupIntro />
+    <BrowserRouter><ScrollToTop /><AuthProvider><CartProvider><Routes>
+      <Route element={<StoreLayout />}>
+        <Route index element={<HomePage />} />
+        <Route path="bicicletas" element={<CategoryPage family="bicycle" />} />
+        <Route path="accesorios" element={<CategoryPage family="accessory" />} />
+        <Route path="catalogo" element={<CategoryPage allCategories />} />
+        <Route path="categoria/:slug" element={<CategoryPage />} />
+        <Route path="articulo/:id" element={<ProductPage />} />
+        <Route path="nosotros" element={<AboutPage />} />
+        <Route path="contacto" element={<ContactPage />} />
+        <Route path="mantenimiento" element={<MaintenancePage />} />
+        <Route path="login" element={<LoginPage />} />
+        <Route path="registro" element={<SignupPage />} />
+        <Route path="olvide-contrasena" element={<ForgotPasswordPage />} />
+        <Route path="restablecer-contrasena" element={<ResetPasswordPage />} />
+        <Route path="auth/google/callback" element={<GoogleAuthCallback />} />
+        <Route path="carrito" element={<CartPage />} />
+        <Route path="checkout" element={<ProtectedRoute requiredRole="cliente" />}>
+          <Route index element={<CheckoutPage />} />
+        </Route>
+        <Route element={<ProtectedRoute requiredRole="cliente" />}>
+          <Route path="mis-pedidos" element={<OrdersPage />} />
+          <Route path="pedido/:id" element={<OrderPage />} />
+        </Route>
+        <Route element={<ProtectedRoute requiredRole="administrador" />}>
+          <Route path="admin/articulos" element={<AdminPage />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
-      <Route element={<ProtectedRoute requiredRole="cliente" />}>
-        <Route path="mis-pedidos" element={<OrdersPage />} />
-        <Route path="pedido/:id" element={<OrderPage />} />
-      </Route>
-      <Route element={<ProtectedRoute requiredRole="administrador" />}>
-        <Route path="admin/articulos" element={<AdminPage />} />
-      </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Route>
-  </Routes></CartProvider></AuthProvider></BrowserRouter>;
+    </Routes></CartProvider></AuthProvider></BrowserRouter>
+  </>;
 }
