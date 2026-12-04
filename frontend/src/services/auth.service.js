@@ -35,3 +35,17 @@ export function updateProfile(data) {
     body: JSON.stringify(data)
   });
 }
+
+export function forgotPassword(correo) {
+  return api('/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ correo })
+  });
+}
+
+export function resetPassword(token, contrasena) {
+  return api('/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({ token, contrasena })
+  });
+}
