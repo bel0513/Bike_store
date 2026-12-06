@@ -1,0 +1,63 @@
+-- Datos de ejemplo para la tabla articulo (52 artículos). Solo INSERT.
+-- Precios en COP. Cada artículo se asigna al administrador con el id más bajo.
+-- Requisito: debe existir al menos un administrador.
+
+USE bike_store;
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+INSERT INTO articulo
+  (id_admin, nombre, descripcion, categoria, marca, talla,
+   colores_disponibles, tallas_disponibles, precio, unidades_disponibles, activo)
+VALUES
+  ((SELECT MIN(id_admin) FROM administrador), 'Marlin 5 29', 'Bicicleta MTB rodada 29 con cuadro de aluminio, horquilla con suspensión de 100 mm y 21 velocidades. Ideal para senderos y uso mixto.', 'montaña', 'Trek', 'M', 'Negro,Rojo,Azul', 'S,M,L,XL', 3490000.00, 8, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Talon 3 27.5', 'MTB rodada 27.5 con cuadro ALUXX, suspensión delantera y frenos de disco. Buena opción para iniciarse en la montaña.', 'montaña', 'Giant', 'M', 'Negro,Azul', 'S,M,L', 3190000.00, 6, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Rockhopper Sport 29', 'MTB de aluminio rodada 29 con geometría estable y frenos hidráulicos de disco para recorridos exigentes.', 'montaña', 'Specialized', 'L', 'Gris,Verde', 'M,L,XL', 4290000.00, 5, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Aspect 950 29', 'MTB rodada 29 con cuadro de aluminio liviano, transmisión de 24 velocidades y suspensión de recorrido corto.', 'montaña', 'Scott', 'M', 'Negro,Naranja', 'S,M,L,XL', 4590000.00, 4, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Trail 7 29', 'MTB de aluminio rodada 29 con geometría moderna de trail, frenos hidráulicos y llantas anchas para mayor agarre.', 'montaña', 'Cannondale', 'M', 'Azul,Negro', 'S,M,L,XL', 4190000.00, 5, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Domane AL 2', 'Bicicleta de ruta con cuadro de aluminio y geometría de resistencia, cómoda para largas distancias.', 'carretera', 'Trek', 'M', 'Negro,Azul', 'S,M,L,XL', 5290000.00, 5, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Contend 3', 'Bicicleta de carretera con cuadro de aluminio, horquilla de carbono y frenos de disco. Pensada para entrenamiento y salidas largas.', 'carretera', 'Giant', 'M', 'Gris,Negro', 'S,M,L', 4890000.00, 6, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Allez Sport', 'Bicicleta de ruta de aluminio con geometría deportiva, ligera y reactiva para ritmo rápido.', 'carretera', 'Specialized', 'L', 'Rojo,Negro', 'M,L,XL', 6490000.00, 4, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Speedster 30', 'Bicicleta de carretera con cuadro de aluminio y transmisión de 16 velocidades. Buena relación calidad-precio.', 'carretera', 'Scott', 'M', 'Azul,Blanco', 'S,M,L,XL', 4590000.00, 5, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'CAAD Optimo 1', 'Bicicleta de ruta con cuadro de aluminio de alto desempeño y horquilla de carbono. Respuesta ágil para competir o entrenar.', 'carretera', 'Cannondale', 'M', 'Negro,Rojo', 'S,M,L,XL', 6890000.00, 3, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Escape 3', 'Bicicleta urbana de cuadro ligero, rodada 700c y 21 velocidades. Cómoda para el trayecto diario.', 'urbana', 'Giant', 'M', 'Negro,Azul,Gris', 'S,M,L,XL', 2290000.00, 10, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'FX 1 Disc', 'Bicicleta híbrida de fitness con frenos de disco, posición erguida y llantas aptas para ciudad.', 'urbana', 'Trek', 'M', 'Negro,Verde', 'S,M,L,XL', 2890000.00, 8, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Sirrus 1.0', 'Bicicleta urbana de aluminio con manubrio plano, versátil para ciudad y ciclovías.', 'urbana', 'Specialized', 'M', 'Gris,Azul', 'S,M,L', 2790000.00, 7, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Quick 5', 'Bicicleta urbana liviana con 21 velocidades, ideal para desplazamientos rápidos y paseos.', 'urbana', 'Cannondale', 'M', 'Negro,Rojo', 'S,M,L,XL', 2590000.00, 6, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Crossway 20', 'Bicicleta de trekking urbano con guardabarros y porta-equipaje opcional. Resistente y confortable.', 'urbana', 'Merida', 'M', 'Plateado,Negro', 'S,M,L', 2190000.00, 9, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Explore E+ 3', 'Bicicleta eléctrica de pedaleo asistido con batería integrada, para ciudad y caminos mixtos.', 'eléctrica', 'Giant', 'M', 'Negro,Gris', 'M,L', 12900000.00, 3, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Verve+ 1', 'Bicicleta eléctrica urbana con motor de asistencia, posición cómoda y luces integradas.', 'eléctrica', 'Trek', 'M', 'Azul,Negro', 'S,M,L', 13900000.00, 3, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Turbo Vado 3.0', 'Bicicleta eléctrica de alto desempeño con motor silencioso y gran autonomía para uso diario.', 'eléctrica', 'Specialized', 'L', 'Negro,Blanco', 'M,L,XL', 19900000.00, 2, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Adventure Neo 4', 'Bicicleta eléctrica de trekking con motor de asistencia y suspensión delantera para caminos irregulares.', 'eléctrica', 'Cannondale', 'M', 'Gris,Verde', 'S,M,L', 15900000.00, 2, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Sub Active eRIDE', 'Bicicleta eléctrica de ciudad con batería de larga duración y cuadro de aluminio ligero.', 'eléctrica', 'Scott', 'M', 'Negro,Azul', 'S,M,L', 14500000.00, 3, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Fixture MIPS', 'Casco de ruta y montaña con sistema MIPS de protección rotacional, ventilación amplia y ajuste con dial.', 'cascos', 'Giro', 'M', 'Negro,Azul,Rojo', 'S,M,L', 329000.00, 15, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Align II', 'Casco ligero con ajuste de precisión, buena ventilación y visera integrada para uso diario.', 'cascos', 'Specialized', 'M', 'Negro,Blanco,Gris', 'S,M,L', 289000.00, 12, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Tempo', 'Casco versátil para ciudad y carretera con ventilación frontal y correas suaves.', 'cascos', 'Bell', 'M', 'Negro,Verde', 'S,M,L', 219000.00, 14, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Idolo', 'Casco aerodinámico de ruta con estructura liviana y ajuste cómodo para salidas largas.', 'cascos', 'MET', 'L', 'Blanco,Negro', 'S,M,L', 459000.00, 8, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Bravo Gel', 'Guantes de ciclismo de dedos cortos con palma acolchada en gel para reducir vibración y presión.', 'guantes', 'Giro', 'M', 'Negro,Azul', 'S,M,L,XL', 119000.00, 20, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Body Geometry Sport Gel', 'Guantes con almohadillas de gel ergonómicas, panel de nariz suave y cierre ajustable.', 'guantes', 'Specialized', 'M', 'Negro,Rojo', 'S,M,L,XL', 139000.00, 18, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Ranger', 'Guantes de dedos completos para montaña con palma reforzada y buen agarre del manubrio.', 'guantes', 'Fox', 'M', 'Negro,Gris', 'S,M,L,XL', 149000.00, 15, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Guantes Largos de Invierno', 'Guantes de dedos largos con forro térmico y palma antideslizante para clima frío o lluvioso.', 'guantes', 'Endura', 'M', 'Negro', 'S,M,L,XL', 189000.00, 10, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Volt 400', 'Luz delantera recargable por USB de 400 lúmenes con varios modos de iluminación.', 'luces', 'Cateye', NULL, 'Negro', NULL, 229000.00, 25, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Macro Drive 1000', 'Luz delantera de alta potencia de 1000 lúmenes, ideal para rutas con poca iluminación.', 'luces', 'Lezyne', NULL, 'Negro', NULL, 389000.00, 12, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Blinder Road 250', 'Luz trasera recargable de 250 lúmenes, visible a gran distancia, con modos fijo y destello.', 'luces', 'Knog', NULL, 'Negro', NULL, 179000.00, 22, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Set Luz Delantera y Trasera USB', 'Kit de luces recargables por USB con soporte de fácil instalación, para ciudad y carretera.', 'luces', 'Topeak', NULL, 'Negro', NULL, 149000.00, 30, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'KryptoLok Standard U-Lock', 'Candado en U de acero endurecido con llave y soporte para el cuadro.', 'candados', 'Kryptonite', NULL, 'Negro,Naranja', NULL, 259000.00, 14, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Bordo 6000', 'Candado plegable de eslabones articulados, compacto y con gran resistencia al corte.', 'candados', 'Abus', NULL, 'Negro', NULL, 459000.00, 8, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Doberman Cable', 'Candado de cable de acero flexible con llave, ideal para asegurar accesorios o bicicletas en lugares de bajo riesgo.', 'candados', 'OnGuard', NULL, 'Negro', NULL, 89000.00, 20, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Lite Wearable', 'Candado de cadena ligero que se usa como cinturón, práctico para trayectos cortos.', 'candados', 'Hiplok', NULL, 'Negro,Gris', NULL, 329000.00, 6, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Mini 18+', 'Multiherramienta compacta con 18 funciones: llaves hexagonales, destornilladores y desmontallantas.', 'herramientas', 'Topeak', NULL, 'Negro,Plateado', NULL, 129000.00, 25, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'AWS-10 Juego de Llaves Allen', 'Juego de llaves hexagonales plegables para ajustes del taller y de ruta.', 'herramientas', 'Park Tool', NULL, 'Negro,Rojo', NULL, 119000.00, 10, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'JoeBlow Sport III', 'Bomba de piso con manómetro y cabezal compatible con válvulas Presta y Schrader.', 'herramientas', 'Topeak', NULL, 'Negro,Plateado', NULL, 229000.00, 12, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'TL-1.2 Desmontallantas', 'Juego de desmontallantas en plástico resistente para cambiar llantas sin dañar el aro.', 'herramientas', 'Park Tool', NULL, 'Azul,Negro', NULL, 39000.00, 30, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Back-Roller Classic', 'Par de alforjas traseras impermeables con sistema de montaje rápido, para viajes y uso diario.', 'bolsos-y-alforjas', 'Ortlieb', NULL, 'Negro,Azul,Rojo', NULL, 689000.00, 6, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Aero Wedge Pack', 'Bolsa de sillín aerodinámica para herramientas, cámara y llaves, con montaje rápido.', 'bolsos-y-alforjas', 'Topeak', NULL, 'Negro', NULL, 99000.00, 20, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'MTX TrunkBag', 'Bolso de baúl para porta-equipaje con paneles laterales expandibles y bolsillos de organización.', 'bolsos-y-alforjas', 'Topeak', NULL, 'Negro,Gris', NULL, 259000.00, 8, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Frame-Pack', 'Bolsa de cuadro impermeable para llevar herramientas y víveres, con ajuste firme.', 'bolsos-y-alforjas', 'Ortlieb', NULL, 'Negro,Gris', NULL, 349000.00, 7, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Fly 550 ml', 'Botella ligera de 550 ml con válvula de boquilla y fácil de apretar.', 'portabotellas-y-botellas', 'Elite', NULL, 'Transparente,Negro,Azul', NULL, 39000.00, 40, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Purist 710 ml', 'Botella de 710 ml con tapa de fácil apertura y boca ancha que facilita la limpieza.', 'portabotellas-y-botellas', 'Specialized', NULL, 'Transparente,Negro', NULL, 59000.00, 35, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Modula Cage', 'Portabotellas ajustable que admite botellas de distintos tamaños, de material resistente.', 'portabotellas-y-botellas', 'Topeak', NULL, 'Negro,Rojo', NULL, 69000.00, 25, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Custom Race', 'Portabotellas de nylon reforzado, ligero y con buena retención en terrenos irregulares.', 'portabotellas-y-botellas', 'Elite', NULL, 'Negro,Blanco', NULL, 45000.00, 30, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Maillot Aero Race', 'Maillot de ciclismo de tela transpirable con ajuste aerodinámico y bolsillos traseros.', 'ropa-ciclista', 'Castelli', 'M', 'Negro,Azul,Rojo', 'S,M,L,XL', 289000.00, 15, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Culotte con Tirantes', 'Culotte con badana acolchada y tirantes elásticos, cómodo para salidas largas.', 'ropa-ciclista', 'Santini', 'M', 'Negro', 'S,M,L,XL', 329000.00, 12, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Chaqueta Cortavientos', 'Chaqueta ligera cortavientos y repelente al agua, que se guarda en el bolsillo trasero.', 'ropa-ciclista', 'Endura', 'M', 'Negro,Amarillo', 'S,M,L,XL', 389000.00, 10, 1),
+  ((SELECT MIN(id_admin) FROM administrador), 'Medias de Ciclismo', 'Medias técnicas transpirables con refuerzos en talón y punta, de secado rápido.', 'ropa-ciclista', 'Gobik', 'M', 'Negro,Blanco', 'S,M,L', 49000.00, 35, 1);
