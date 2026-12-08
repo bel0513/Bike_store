@@ -34,5 +34,10 @@ module.exports = {
     clientId: process.env.GOOGLE_CLIENT_ID,
     clientSecret: process.env.GOOGLE_CLIENT_SECRET,
     callbackUrl: process.env.GOOGLE_CALLBACK_URL || 'http://localhost:3000/api/auth/google/callback'
+  },
+  mail: {
+    resendApiKey: process.env.RESEND_API_KEY,
+    from: process.env.MAIL_FROM || 'BikeGo <onboarding@resend.dev>',
+    frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173'
   }
 };

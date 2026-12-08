@@ -6,7 +6,7 @@ import { positiveId } from '../lib/validation.js';
 //   - Asignar "administrador": se crea (o se reactiva) la fila de `administrador` con el mismo correo
 //     y contraseña. La fila de `cliente` y su historial de compras se conservan.
 //   - Asignar "cliente": la fila de `administrador` se marca `revocado = 1` (no se borra porque
-//     articulo.id_admin la referencia) y, si la persona no tenía fila de cliente, se crea.
+//     articulo.id_admin la referencia) y, si hace falta, se crea la fila de cliente.
 // Rol vigente de una persona (identificada por su correo): administrador si tiene fila de
 // administrador no revocada; en cualquier otro caso, cliente.
 export const ROLES = ['cliente', 'administrador'];
@@ -106,7 +106,7 @@ export async function setUsuarioRol(env, actor, tipoRaw, idRaw, rol) {
         : env.DB.prepare('INSERT INTO administrador (nombre, email, hash_contrasena, activo) VALUES (?, ?, ?, ?)')
             .bind(client.nombre_completo, client.correo, client.hash_contrasena, Number(client.activo))
     ]);
-  } else {
+  } else if (hasAdminRole(admin)) {
     await env.DB.batch([
       client
         ? env.DB.prepare('UPDATE cliente SET activo = ? WHERE id_cliente = ?').bind(Number(admin.activo), client.id_cliente)

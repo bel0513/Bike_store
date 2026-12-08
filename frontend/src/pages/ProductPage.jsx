@@ -3,8 +3,10 @@ import { ArrowLeft, Check, Minus, PackageCheck, Plus, ShieldCheck, ShoppingBag, 
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getArticulo } from '../services/articulos.service';
 import { categoryLabel, formatCOP, imagesForArticle, variantOptions } from '../utils/catalog';
+import { discountedPrice, hasDiscount } from '../utils/pricing';
 import ProductGallery from '../components/ProductGallery';
 import { useCart } from '../context/CartContext';
+import { availableStockForArticle } from '../utils/cart';
 
 const DEMO_BIKE_NAMES = new Set(['Giant Talon 2 2026', 'Specialized Allez E5', 'Trek FX 2 Disc City', 'Scott Aspect 940']);
 const SWATCHES = {
@@ -24,7 +26,7 @@ export default function ProductPage() {
   const [selectedColor, setSelectedColor] = useState('');
   const [selectedSize, setSelectedSize] = useState('');
   const [quantity, setQuantity] = useState(1);
-  const { addItem } = useCart();
+  const { addItem, items } = useCart();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -37,11 +39,16 @@ export default function ProductPage() {
     }).catch((err) => setError(err.message)).finally(() => setLoading(false));
   }, [id]);
 
+  const remainingStock = availableStockForArticle(article, items);
+  useEffect(() => {
+    if (article) setQuantity((current) => Math.min(current, Math.max(1, remainingStock)));
+  }, [article, remainingStock]);
+
   if (loading) return <main className="page-width loading-page">Cargando producto…</main>;
   if (error || !article) return <main className="page-width not-found"><p className="eyebrow purple">PRODUCTO</p><h1>No encontramos este artículo</h1><p>{error}</p><Link to="/bicicletas">Volver al catálogo</Link></main>;
 
   const { colors, sizes } = variantOptions(article);
-  const available = Number(article.unidades_disponibles) > 0;
+  const available = remainingStock > 0;
   const demoProduct = DEMO_BIKE_NAMES.has(article.nombre);
   const optionsReady = (!colors.length || Boolean(selectedColor)) && (!sizes.length || Boolean(selectedSize));
 
@@ -60,8 +67,8 @@ export default function ProductPage() {
         <p className="eyebrow purple">{article.marca || 'BIKEGO'} · LISTA PARA RODAR</p>
         <h1>{article.nombre}</h1>
         {article.marca && <div className="detail-meta"><span>Marca: <b>{article.marca}</b></span></div>}
-        <div className="detail-stock"><span className={available ? 'stock-dot' : 'stock-dot out'} />{available ? `${article.unidades_disponibles} unidades disponibles` : 'Temporalmente agotada'}</div>
-        <div className="detail-price">{formatCOP(article.precio)}</div>
+        <div className="detail-stock"><span className={available ? 'stock-dot' : 'stock-dot out'} />{available ? `${remainingStock} unidades disponibles` : 'Agotado'}</div>
+        <div className="detail-price">{hasDiscount(article) && <del>{formatCOP(article.precio)}</del>}<strong>{formatCOP(discountedPrice(article))}</strong>{hasDiscount(article) && <span className="discount-label">-{Number(article.descuento_porcentaje)}%</span>}</div>
         {demoProduct && <p className="demo-price-note">Precio y opciones de muestra editables; verifica los datos antes de publicar.</p>}
         <p className="detail-description">{article.descripcion || 'Un artículo elegido para acompañarte y hacer más cómoda tu próxima salida en bicicleta.'}</p>
 
@@ -69,7 +76,7 @@ export default function ProductPage() {
         {sizes.length > 0 && <fieldset className="variant-fieldset size-fieldset"><legend>Selecciona tu talla <b>{selectedSize}</b></legend><div className="product-size-options">{sizes.map((size) => <button key={size} type="button" className={selectedSize === size ? 'selected' : ''} onClick={() => setSelectedSize(size)} aria-pressed={selectedSize === size}>{size}</button>)}</div></fieldset>}
         {(colors.length > 0 || sizes.length > 0) && <p className="variant-inventory-note">El stock se administra por artículo y se comparte entre sus opciones de color y talla.</p>}
 
-        <div className="detail-buy-row"><div className="quantity-control detail-quantity"><button type="button" onClick={() => setQuantity((value) => Math.max(1, value - 1))} aria-label="Disminuir cantidad"><Minus size={14} /></button><span>{quantity}</span><button type="button" onClick={() => setQuantity((value) => Math.min(Number(article.unidades_disponibles), value + 1))} disabled={quantity >= Number(article.unidades_disponibles)} aria-label="Aumentar cantidad"><Plus size={14} /></button></div><button className="button button-primary detail-add-button" disabled={!available || !optionsReady} onClick={addAndShowCart}><ShoppingBag size={18} />{added ? 'Añadida al carrito' : 'Agregar al carrito'}</button></div>
+        <div className="detail-buy-row"><div className="quantity-control detail-quantity"><button type="button" onClick={() => setQuantity((value) => Math.max(1, value - 1))} aria-label="Disminuir cantidad"><Minus size={14} /></button><span>{quantity}</span><button type="button" onClick={() => setQuantity((value) => Math.min(remainingStock, value + 1))} disabled={quantity >= remainingStock} aria-label="Aumentar cantidad"><Plus size={14} /></button></div><button className="button button-primary detail-add-button" disabled={!available || !optionsReady} onClick={addAndShowCart}><ShoppingBag size={18} />{!available ? 'Agotado' : added ? 'Añadida al carrito' : 'Agregar al carrito'}</button></div>
         {added && <button className="detail-cart-link" onClick={() => navigate('/carrito')}>Ver mi carrito <ArrowLeft size={14} /></button>}
         <div className="detail-perks"><p><Truck size={18} /><span><b>Envíos por coordinar</b><small>La tienda confirma costo y entrega contigo</small></span></p><p><ShieldCheck size={18} /><span><b>Compra segura</b><small>El pedido no procesa pagos con tarjeta</small></span></p><p><PackageCheck size={18} /><span><b>Existencias verificadas</b><small>El stock se comprueba al confirmar el pedido</small></span></p></div>
         <div className="detail-check"><Check size={16} />{demoProduct ? 'Producto de demostración: confirma precio, color, talla y existencias con la tienda.' : 'El precio final y la disponibilidad se confirman al crear tu pedido.'}</div>

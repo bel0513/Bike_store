@@ -10,6 +10,8 @@ export default function AdminUsersPanel() {
   const { user: currentUser } = useAuth();
   const [users, setUsers] = useState([]);
   const [query, setQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState('todos');
+  const [statusFilter, setStatusFilter] = useState('todos');
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState('');
   const [error, setError] = useState('');
@@ -28,9 +30,13 @@ export default function AdminUsersPanel() {
 
   const visible = useMemo(() => {
     const text = query.trim().toLowerCase();
-    if (!text) return users;
-    return users.filter((item) => item.nombre.toLowerCase().includes(text) || item.correo.toLowerCase().includes(text));
-  }, [users, query]);
+    return users.filter((item) => {
+      const matchesText = !text || item.nombre.toLowerCase().includes(text) || item.correo.toLowerCase().includes(text);
+      const matchesRole = roleFilter === 'todos' || item.rol === roleFilter;
+      const matchesStatus = statusFilter === 'todos' || (Number(item.activo) === 1 ? 'activo' : 'inactivo') === statusFilter;
+      return matchesText && matchesRole && matchesStatus;
+    });
+  }, [users, query, roleFilter, statusFilter]);
 
   async function run(item, action, success) {
     setBusyKey(keyOf(item)); setError(''); setNotice('');
@@ -59,8 +65,17 @@ export default function AdminUsersPanel() {
 
   return <section className="admin-users">
     <div className="admin-panel-heading"><div><p className="eyebrow purple">ACCESO</p><h2>{users.length} usuarios · {users.filter((item) => Number(item.activo) === 1).length} activos</h2></div>
-      <label className="admin-search"><Search size={15} /><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nombre o correo" aria-label="Buscar usuarios" /></label></div>
-    {error && <div className="notice notice-error"><AlertCircle size={17} />{error}</div>}{notice && <div className="notice notice-success">{notice}</div>}
+      <div className="admin-users-tools">
+        <label className="admin-search"><Search size={15} /><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nombre o correo" aria-label="Buscar usuarios" /></label>
+        <label className="admin-user-filter">Rol<select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} aria-label="Filtrar usuarios por rol">
+          <option value="todos">Todos</option>{ROLES.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
+        </select></label>
+        <label className="admin-user-filter">Estado<select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filtrar usuarios por estado">
+          <option value="todos">Todos</option><option value="activo">Activo</option><option value="inactivo">Inactivo</option>
+        </select></label>
+      </div>
+    </div>
+    {error && <div className="notice notice-error" role="alert"><AlertCircle size={17} />{error}</div>}{notice && <div className="notice notice-success" role="status" aria-live="polite">{notice}</div>}
     {loading ? <div className="loading-line">Cargando usuarios…</div> : visible.length ? <div className="admin-users-table" role="table" aria-label="Usuarios registrados">
       <div className="admin-users-row admin-users-head" role="row"><span role="columnheader">Nombre</span><span role="columnheader">Correo</span><span role="columnheader">Rol</span><span role="columnheader">Estado</span><span role="columnheader">Acción</span></div>
       {visible.map((item) => {
@@ -73,6 +88,6 @@ export default function AdminUsersPanel() {
           <span role="cell"><button type="button" className={`icon-button admin-user-toggle${active ? ' danger' : ''}`} disabled={self || busy} onClick={() => toggleStatus(item)} aria-label={`${active ? 'Inactivar' : 'Activar'} cuenta de ${item.nombre}`} title={self ? 'No puedes cambiar el estado de tu propia cuenta' : active ? 'Inactivar' : 'Activar'}>{active ? <UserX size={16} /> : <UserCheck size={16} />}</button></span>
         </div>;
       })}
-    </div> : <div className="empty-small">{users.length ? 'Ningún usuario coincide con la búsqueda.' : 'Aún no hay usuarios registrados.'}</div>}
+    </div> : <div className="empty-small">{users.length ? 'Ningún usuario coincide con la búsqueda o los filtros.' : 'Aún no hay usuarios registrados.'}</div>}
   </section>;
 }

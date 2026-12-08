@@ -1,0 +1,40 @@
+[
+  {
+    "id": "f28286ea-3ac0-4a71-a57c-739931ab5bab",
+    "name": "Mis peticiones",
+    "requests": [
+      {
+        "id": "14794ef5-512a-4358-a5a8-e8d2b6a6140c",
+        "name": "/api/health",
+        "method": "PATCH",
+        "url": "",
+        "description": "",
+        "headers": [],
+        "body": {
+          "type": "none",
+          "content": "",
+          "formurl": [],
+          "form": [],
+          "gqlQuery": "",
+          "gqlVars": "",
+          "file": ""
+        },
+        "auth": {
+          "type": "none",
+          "token": "",
+          "username": "",
+          "password": "",
+          "keyName": "",
+          "keyValue": "",
+          "keyIn": "header"
+        },
+        "tests": {
+          "assertions": [],
+          "setVars": []
+        },
+        "preRun": ""
+      }
+    ],
+    "folders": []
+  }
+]

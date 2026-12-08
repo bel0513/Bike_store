@@ -81,22 +81,26 @@ add('DELETE', '/api/articulos/:id', async ({ env, params }) => {
 
 // --- Usuarios (solo administrador)
 add('GET', '/api/usuarios', async ({ env }) => ok(await usuarios.listUsuarios(env)), ADMIN);
-add('PATCH', '/api/usuarios/:tipo/:id/rol', async ({ env, request, params, user }) => {
+const setUsuarioRol = async ({ env, request, params, user }) => {
   const body = await readJson(request);
   const data = await usuarios.setUsuarioRol(env, user, params.tipo, params.id, body?.rol);
   const message = data.rol === 'administrador'
     ? 'Rol actualizado: la cuenta ahora tiene permisos de administrador (aplican en su próximo inicio de sesión)'
-    : 'Rol actualizado: la cuenta ya no tiene permisos de administrador';
+    : 'Rol actualizado a Cliente: la cuenta no tiene permisos administrativos';
   return json({ ok: true, message, data });
-}, ADMIN);
-add('PATCH', '/api/usuarios/:tipo/:id/estado', async ({ env, request, params, user }) => {
+};
+const setUsuarioEstado = async ({ env, request, params, user }) => {
   const body = await readJson(request);
   const data = await usuarios.setUsuarioEstado(env, user, params.tipo, params.id, body?.activo);
   const message = data.activo === 1
     ? 'Cuenta activada: el usuario puede volver a iniciar sesión'
     : 'Cuenta inactivada: el usuario ya no puede iniciar sesión y se conserva su historial';
   return json({ ok: true, message, data });
-}, ADMIN);
+};
+add('PUT', '/api/usuarios/:tipo/:id/rol', setUsuarioRol, ADMIN);
+add('PATCH', '/api/usuarios/:tipo/:id/rol', setUsuarioRol, ADMIN);
+add('PUT', '/api/usuarios/:tipo/:id/estado', setUsuarioEstado, ADMIN);
+add('PATCH', '/api/usuarios/:tipo/:id/estado', setUsuarioEstado, ADMIN);
 
 // --- Dashboard de métricas (solo administrador)
 add('GET', '/api/dashboard', async ({ env, url }) => ok(await dashboard.getDashboard(env, url.searchParams)), ADMIN);

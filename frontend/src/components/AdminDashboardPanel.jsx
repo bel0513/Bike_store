@@ -94,7 +94,7 @@ export default function AdminDashboardPanel() {
 
     {error && <div className="notice notice-error" role="alert"><AlertCircle size={17} />{error}</div>}
     {empty && <div className="notice notice-error" role="alert"><AlertCircle size={17} />Datos incompletos: no hay ventas completadas en el rango seleccionado.</div>}
-    {loading && !data ? <div className="loading-line">Cargando métricas…</div> : metrics && !error && !empty && <div className={loading ? 'dashboard-body is-loading' : 'dashboard-body'}>
+    {loading && !data ? <div className="loading-line">Cargando métricas…</div> : metrics && !error && <div className={loading ? 'dashboard-body is-loading' : 'dashboard-body'}>
       <div className="dashboard-cards">
         <article className="dashboard-card"><span className="dashboard-icon"><DollarSign size={18} /></span><small>Ingresos generados</small><strong>{formatCOP(metrics.ingresos_totales)}</strong></article>
         <article className="dashboard-card"><span className="dashboard-icon"><ShoppingBag size={18} /></span><small>Pedidos completados</small><strong>{metrics.pedidos_completados}</strong></article>
@@ -105,17 +105,28 @@ export default function AdminDashboardPanel() {
       <div className="dashboard-charts">
         <section className="dashboard-chart">
           <h3>Ventas por {data.filtros.agrupacion === 'dia' ? 'día' : 'mes'}</h3>
-          <div className="dashboard-bars" role="img" aria-label={`Ingresos por ${data.filtros.agrupacion === 'dia' ? 'día' : 'mes'}`}>
-            {series.map((item) => <div className="dashboard-bar" key={item.periodo} title={`${periodLabel(item.periodo, data.filtros.agrupacion)}: ${formatCOP(item.ingresos)} · ${item.pedidos} pedido(s)`}><i style={{ height: `${Math.max((Number(item.ingresos) / maxIncome) * 100, 3)}%` }} /></div>)}
-          </div>
-          {series.length > 0 && <div className="dashboard-axis"><span>{periodLabel(series[0].periodo, data.filtros.agrupacion)}</span><span>{periodLabel(series[series.length - 1].periodo, data.filtros.agrupacion)}</span></div>}
+          {series.length > 0 ? <>
+            <div className="dashboard-bars" role="img" aria-label={`Ingresos por ${data.filtros.agrupacion === 'dia' ? 'día' : 'mes'}`}>
+              {series.map((item) => <div className="dashboard-bar" key={item.periodo} title={`${periodLabel(item.periodo, data.filtros.agrupacion)}: ${formatCOP(item.ingresos)} · ${item.pedidos} pedido(s)`}><i style={{ height: `${Math.max((Number(item.ingresos) / maxIncome) * 100, 3)}%` }} /></div>)}
+            </div>
+            <div className="dashboard-axis"><span>{periodLabel(series[0].periodo, data.filtros.agrupacion)}</span><span>{periodLabel(series[series.length - 1].periodo, data.filtros.agrupacion)}</span></div>
+            <details className="dashboard-series-details">
+              <summary>Consultar datos del gráfico</summary>
+              <ol>
+                {series.map((item) => <li key={item.periodo}>
+                  <span>{periodLabel(item.periodo, data.filtros.agrupacion)}</span>
+                  <span>{item.pedidos} {item.pedidos === 1 ? 'pedido' : 'pedidos'} · {formatCOP(item.ingresos)}</span>
+                </li>)}
+              </ol>
+            </details>
+          </> : <p className="dashboard-empty-chart">No hay ventas para el período seleccionado.</p>}
         </section>
 
         <section className="dashboard-chart">
           <h3>Productos más vendidos</h3>
-          <ol className="dashboard-top">
+          {top.length > 0 ? <ol className="dashboard-top">
             {top.map((item, index) => <li key={item.id_articulo}><div className="dashboard-top-head"><b>{index + 1}. {item.nombre}</b><span>{item.unidades} {item.unidades === 1 ? 'unidad' : 'unidades'}</span></div><div className="dashboard-top-track"><i style={{ width: `${(item.unidades / maxUnits) * 100}%` }} /></div><small>{formatCOP(item.ingresos)}</small></li>)}
-          </ol>
+          </ol> : <p className="dashboard-empty-chart">No hay productos vendidos en este período.</p>}
         </section>
       </div>
       <p className="fine-print">Se cuentan los pedidos en estado pagado, según su fecha de creación. Los clientes registrados no dependen del rango de fechas.</p>

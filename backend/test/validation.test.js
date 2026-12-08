@@ -5,6 +5,8 @@ const {
   nonNegativeInteger,
   normalizeEmail,
   moneyToCents,
+  discountPercentToBasisPoints,
+  discountedPriceCents,
   centsToSql
 } = require('../src/utils/validation');
 
@@ -36,6 +38,14 @@ test('moneyToCents evita errores de coma flotante y acepta centavos', () => {
   assert.throws(() => moneyToCents('0'), /rango permitido/);
 });
 
+test('discountedPriceCents calcula descuentos con redondeo de centavos', () => {
+  assert.equal(discountPercentToBasisPoints('12.50'), 1250);
+  assert.equal(discountedPriceCents(10000, '12.50'), 8750);
+  assert.equal(discountedPriceCents(101, 50), 51);
+  assert.equal(discountedPriceCents(1250, 100), 0);
+  assert.equal(discountedPriceCents(1250, 0), 1250);
+});
+
 test('detectImageType reconoce formatos reales y rechaza otros archivos', () => {
   const { detectImageType } = require('../src/utils/image-upload');
   assert.equal(detectImageType(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(16)])).ext, 'jpg');
@@ -43,4 +53,12 @@ test('detectImageType reconoce formatos reales y rechaza otros archivos', () => 
   assert.equal(detectImageType(Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP'), Buffer.alloc(4)])).ext, 'webp');
   assert.equal(detectImageType(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>')), null);
   assert.equal(detectImageType(Buffer.from('MZ executable disguised as image')), null);
+});
+
+test('passwordValue con strong exige mayúscula, minúscula, número y carácter especial', () => {
+  const { passwordValue } = require('../src/utils/validation');
+  for (const weak of ['Cor1a!', 'sinmayuscula1!', 'SINMINUSCULA1!', 'SinNumeros!!', 'SinEspecial123']) {
+    assert.throws(() => passwordValue(weak, { strong: true }), /La contraseña debe tener al menos 8 caracteres/, weak);
+  }
+  assert.equal(passwordValue('Segura123!', { strong: true }), 'Segura123!');
 });

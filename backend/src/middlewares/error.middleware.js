@@ -22,6 +22,18 @@ function errorHandler(error, req, res, next) {
   if (error.code === 'ER_NO_REFERENCED_ROW_2' || error.code === 'ER_NO_REFERENCED_ROW') {
     return res.status(400).json({ ok: false, message: 'La referencia indicada no existe' });
   }
+  if (error.code === 'ER_BAD_FIELD_ERROR' && /descuento_porcentaje/.test(error.sqlMessage || error.message)) {
+    return res.status(503).json({
+      ok: false,
+      message: 'La base de datos necesita la actualización de descuentos. Ejecuta sql/actualizar_bike_store.sql y vuelve a intentar.'
+    });
+  }
+  if (error.code === 'ER_NO_SUCH_TABLE' && /articulo_imagen/.test(error.sqlMessage || error.message)) {
+    return res.status(503).json({
+      ok: false,
+      message: 'Falta la tabla de imágenes del catálogo. Ejecuta sql/actualizar_bike_store.sql y vuelve a intentar.'
+    });
+  }
 
   if (process.env.NODE_ENV !== 'production') console.error(error);
   return res.status(500).json({ ok: false, message: 'Error interno del servidor' });

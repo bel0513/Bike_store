@@ -46,15 +46,25 @@ function nonNegativeInteger(value, field, { min = 0, max = 2_147_483_647 } = {})
 
 function normalizeEmail(value) {
   const email = requiredString(value, 'correo', 254).toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (!/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(email)) {
     throw new AppError('El correo no tiene un formato válido', 400);
   }
   return email;
 }
 
-function passwordValue(value, { minLength = 8 } = {}) {
+const PASSWORD_RULES_MESSAGE = 'La contraseña debe tener al menos 8 caracteres, con una mayúscula, una minúscula, un número y un carácter especial';
+
+function isStrongPassword(value) {
+  return typeof value === 'string' && value.length >= 8
+    && /[A-Z]/.test(value) && /[a-z]/.test(value) && /\d/.test(value) && /[^A-Za-z0-9\s]/.test(value);
+}
+
+function passwordValue(value, { minLength = 8, strong = false } = {}) {
   if (typeof value !== 'string' || value.length < minLength) {
     throw new AppError(`La contraseña debe tener al menos ${minLength} caracteres`, 400);
+  }
+  if (strong && !isStrongPassword(value)) {
+    throw new AppError(PASSWORD_RULES_MESSAGE, 400);
   }
   if (Buffer.byteLength(value, 'utf8') > 72) {
     throw new AppError('La contraseña no puede superar 72 bytes', 400);
@@ -78,6 +88,28 @@ function moneyToCents(value, field = 'precio', { allowZero = false } = {}) {
   return cents;
 }
 
+function discountPercentToBasisPoints(value, field = 'descuento_porcentaje') {
+  const text = value === undefined || value === null || value === '' ? '0' : String(value).trim();
+  if (!/^\d+(?:\.\d{1,2})?$/.test(text)) {
+    throw new AppError(`${field} debe ser un porcentaje entre 0 y 100 con hasta dos decimales`, 400);
+  }
+  const [whole, fraction = ''] = text.split('.');
+  const basisPoints = Number(whole) * 100 + Number((fraction + '00').slice(0, 2));
+  if (!Number.isSafeInteger(basisPoints) || basisPoints > 10_000) {
+    throw new AppError(`${field} debe ser un porcentaje entre 0 y 100`, 400);
+  }
+  return basisPoints;
+}
+
+function discountedPriceCents(priceCents, discountPercent) {
+  const basisPoints = discountPercentToBasisPoints(discountPercent);
+  const discounted = Math.floor((priceCents * (10_000 - basisPoints) + 5_000) / 10_000);
+  if (!Number.isSafeInteger(discounted) || discounted < 0 || discounted > MAX_MONEY_CENTS) {
+    throw new AppError('El precio con descuento está fuera del rango permitido', 400);
+  }
+  return discounted;
+}
+
 function centsToSql(cents) {
   if (!Number.isSafeInteger(cents) || cents < 0 || cents > MAX_MONEY_CENTS) {
     throw new AppError('El total calculado está fuera del rango permitido', 400);
@@ -87,6 +119,8 @@ function centsToSql(cents) {
 
 module.exports = {
   MAX_MONEY_CENTS,
+  PASSWORD_RULES_MESSAGE,
+  isStrongPassword,
   requiredString,
   optionalString,
   positiveId,
@@ -94,5 +128,7 @@ module.exports = {
   normalizeEmail,
   passwordValue,
   moneyToCents,
+  discountPercentToBasisPoints,
+  discountedPriceCents,
   centsToSql
 };

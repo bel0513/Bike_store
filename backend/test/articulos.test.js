@@ -67,3 +67,13 @@ test('validateArticle rechaza stock negativo o decimal pero acepta 0 (producto a
 test('validateArticle exige nombre', () => {
   assert.throws(() => validateArticle({ nombre: '  ', categoria: 'urbana', precio: 100, unidades_disponibles: 1 }), /nombre es obligatorio/);
 });
+
+test('validateArticle normaliza descuento y limita el porcentaje a 0–100 con dos decimales', () => {
+  const base = { nombre: 'Bici', categoria: 'urbana', precio: 100, unidades_disponibles: 1 };
+  assert.equal(validateArticle(base).descuento_porcentaje, 0);
+  assert.equal(validateArticle({ ...base, descuento_porcentaje: '12.50' }).descuento_porcentaje, 12.5);
+  assert.equal(validateArticle({ ...base, descuento_porcentaje: 100 }).descuento_porcentaje, 100);
+  for (const descuento_porcentaje of [-1, 100.01, '10.123', 'abc']) {
+    assert.throws(() => validateArticle({ ...base, descuento_porcentaje }), /descuento_porcentaje debe ser/);
+  }
+});

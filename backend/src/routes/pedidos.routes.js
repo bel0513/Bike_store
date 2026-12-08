@@ -8,6 +8,7 @@ router.use(authenticate);
 router.get('/', controller.list);
 router.get('/:id', controller.getById);
 router.post('/', controller.create);
+router.post('/:id/pago-simulado', controller.paySimulated);
 router.patch('/:id/cancelar', controller.cancel);
 router.post('/:id/pagos', requireAdmin, controller.confirmPayment);
 

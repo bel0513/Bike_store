@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { safeStorage } from '../utils/storage';
+import { discountedPriceCents } from '../utils/pricing';
 
 const STORAGE_KEY = 'bikego_cart';
 const CartContext = createContext(null);
@@ -89,7 +90,7 @@ export function CartProvider({ children }) {
   }
 
   const itemCount = items.reduce((sum, item) => sum + Number(item.cantidad || 0), 0);
-  const total = items.reduce((sum, item) => sum + Number(item.precio || 0) * Number(item.cantidad || 0), 0);
+  const total = items.reduce((sum, item) => sum + discountedPriceCents(item) * Number(item.cantidad || 0), 0) / 100;
   const value = useMemo(() => ({ items, itemCount, total, addItem, setQuantity, removeItem, clearCart }), [items, itemCount, total]);
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

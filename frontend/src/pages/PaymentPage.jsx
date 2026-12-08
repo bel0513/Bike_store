@@ -3,17 +3,17 @@ import { AlertCircle, ArrowLeft, LockKeyhole } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { getPedido, payPedidoSimulado } from '../services/pedidos.service';
 import { formatCOP } from '../utils/catalog';
+import { formatCardExpiry, formatCardNumber, validateSimulatedCard } from '../utils/simulatedCard';
+import { validateSimulatedMethod } from '../utils/simulatedMethods';
 
 const SIMULATED_PAYMENT_METHODS = [
   { value: 'nequi', label: 'Nequi', mark: 'N' },
   { value: 'pse', label: 'PSE', mark: 'PSE' },
   { value: 'bancolombia', label: 'Bancolombia', mark: 'B' },
-  { value: 'visa', label: 'Visa', mark: 'V' },
-  { value: 'mastercard', label: 'Mastercard', mark: 'MC' },
-  { value: 'paypal', label: 'PayPal', mark: 'P' },
-  { value: 'paypak', label: 'PayPak', mark: 'PK' },
-  { value: 'otro', label: 'Otro método', mark: '…' }
+  { value: 'tarjeta', label: 'Tarjeta débito/crédito', mark: '••' },
+  { value: 'paypal', label: 'PayPal', mark: 'P' }
 ];
+const CARD_DECLINED_MESSAGE = 'Transacción rechazada. Por favor intente con otro método de pago';
 
 export default function PaymentPage() {
   const { id } = useParams();
@@ -24,6 +24,15 @@ export default function PaymentPage() {
   const [method, setMethod] = useState('nequi');
   const [error, setError] = useState('');
   const [paying, setPaying] = useState(false);
+  const [cardDeclined, setCardDeclined] = useState(false);
+  const [cardErrors, setCardErrors] = useState({});
+  const [card, setCard] = useState({ titular: '', numero_tarjeta: '', vencimiento: '', cvv: '' });
+  const [methodDetails, setMethodDetails] = useState({
+    nequi: { celular: '', codigo_confirmacion: '' },
+    pse: { banco: '', tipo_documento: 'cc', documento: '', correo: '' },
+    bancolombia: { cuenta_o_celular: '', codigo_confirmacion: '' },
+    paypal: { correo: '' }
+  });
 
   useEffect(() => {
     if (order?.articulos) return;
@@ -36,13 +45,50 @@ export default function PaymentPage() {
 
   const lines = order.articulos || [];
 
+  function updateMethodDetail(field, value) {
+    setMethodDetails((current) => ({
+      ...current,
+      [method]: { ...current[method], [field]: value }
+    }));
+    setError('');
+  }
+
+  function updateCardField(field, value) {
+    setCard((current) => ({ ...current, [field]: value }));
+    setCardErrors((current) => {
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+    setCardDeclined(false);
+    setError('');
+  }
+
   async function pay(event) {
     event.preventDefault();
+    setCardDeclined(false);
+    const validation = method === 'tarjeta'
+      ? validateSimulatedCard(card)
+      : validateSimulatedMethod(method, methodDetails[method]);
+    if (validation.error) {
+      setError(validation.error);
+      if (method === 'tarjeta') setCardErrors(validation.errors);
+      return;
+    }
+    setCardErrors({});
     setError(''); setPaying(true);
     try {
-      const paid = await payPedidoSimulado(order.id_pedido, { metodo_pago_simulado: method });
+      const payment = { metodo_pago_simulado: method };
+      if (method === 'tarjeta') {
+        payment.tarjeta = { ...card, numero_tarjeta: card.numero_tarjeta.replace(/\D/g, '') };
+      } else payment.datos_metodo = methodDetails[method];
+      const paid = await payPedidoSimulado(order.id_pedido, payment);
+      setCard({ titular: '', numero_tarjeta: '', vencimiento: '', cvv: '' });
       navigate(`/pedido/${paid.id_pedido}`, { state: { order: paid }, replace: true });
-    } catch (err) { setError(err.message); }
+    } catch (err) {
+      setError(err.message);
+      if (method === 'tarjeta' && err.message === CARD_DECLINED_MESSAGE) setCardDeclined(true);
+    }
     finally { setPaying(false); }
   }
 
@@ -54,11 +100,92 @@ export default function PaymentPage() {
         {error && <div className="notice notice-error" role="alert"><AlertCircle size={17} />{error}</div>}
         <fieldset className="simulated-payment-fieldset">
           <legend>Elige un método para la simulación</legend>
-          <p className="simulated-payment-warning"><LockKeyhole size={14} /> Pago simulado: no se hace ningún cobro y nunca ingreses datos reales de tarjeta o cuenta.</p>
-          <div className="simulated-payment-options">{SIMULATED_PAYMENT_METHODS.map((item) => <label className={method === item.value ? 'selected' : ''} key={item.value}><input type="radio" name="metodo_pago_simulado" value={item.value} checked={method === item.value} onChange={() => setMethod(item.value)} /><span className="payment-method-mark">{item.mark}</span><b>{item.label}</b></label>)}</div>
-          <small className="simulated-payment-hint">Solo registramos el nombre del método elegido y una referencia que dice “SIMULADO”. Esta pantalla no pide número, vencimiento ni CVV.</small>
+          <p className="simulated-payment-warning"><LockKeyhole size={14} /> Es una demostración: no se conecta a bancos ni proveedores ni realiza cobros. Usa únicamente datos ficticios; no ingreses contraseñas, PINes o datos reales.</p>
+          <div className="simulated-payment-options">{SIMULATED_PAYMENT_METHODS.map((item) => <label className={method === item.value ? 'selected' : ''} data-method={item.value} key={item.value}><input type="radio" name="metodo_pago_simulado" value={item.value} checked={method === item.value} onChange={() => { setMethod(item.value); setError(''); setCardDeclined(false); setCardErrors({}); }} /><span className="payment-method-mark">{item.mark}</span><b>{item.label}</b></label>)}</div>
+          {method === 'tarjeta' ? <>
+            <div className={`simulated-card-fields${cardDeclined ? ' is-declined' : ''}`}>
+              <label>Nombre del titular
+                <input type="text" name="titular" autoComplete="off" maxLength={80} value={card.titular} aria-invalid={cardErrors.titular ? 'true' : undefined} aria-describedby={cardErrors.titular ? 'simulated-card-holder-error' : cardDeclined ? 'simulated-card-declined' : undefined} onChange={(event) => updateCardField('titular', event.target.value)} />
+                {cardErrors.titular && <small id="simulated-card-holder-error" className="simulated-card-field-error">{cardErrors.titular}</small>}
+              </label>
+              <label>Número de tarjeta de prueba
+                <input type="text" name="numero_tarjeta" inputMode="numeric" autoComplete="off" maxLength={19} placeholder="4111 1111 1111 1111" value={card.numero_tarjeta} aria-invalid={cardErrors.numero_tarjeta ? 'true' : undefined} aria-describedby={cardErrors.numero_tarjeta ? 'simulated-card-number-error' : cardDeclined ? 'simulated-card-declined' : undefined} onChange={(event) => updateCardField('numero_tarjeta', formatCardNumber(event.target.value))} />
+                {cardErrors.numero_tarjeta && <small id="simulated-card-number-error" className="simulated-card-field-error">{cardErrors.numero_tarjeta}</small>}
+                {cardDeclined && <small id="simulated-card-declined" className="simulated-card-declined" role="status">Tarjeta denegada. Puedes cambiarla o elegir otro método.</small>}
+              </label>
+              <div className="simulated-card-row">
+                <label>Vencimiento
+                  <input type="text" name="vencimiento" inputMode="numeric" autoComplete="off" maxLength={5} placeholder="MM/AA" value={card.vencimiento} aria-invalid={cardErrors.vencimiento ? 'true' : undefined} aria-describedby={cardErrors.vencimiento ? 'simulated-card-expiry-error' : cardDeclined ? 'simulated-card-declined' : undefined} onChange={(event) => updateCardField('vencimiento', formatCardExpiry(event.target.value))} />
+                  {cardErrors.vencimiento && <small id="simulated-card-expiry-error" className="simulated-card-field-error">{cardErrors.vencimiento}</small>}
+                </label>
+                <label>CVC / CVV
+                  <input type="password" name="cvv" inputMode="numeric" autoComplete="off" maxLength={3} value={card.cvv} aria-invalid={cardErrors.cvv ? 'true' : undefined} aria-describedby={cardErrors.cvv ? 'simulated-card-cvv-error' : cardDeclined ? 'simulated-card-declined' : undefined} onChange={(event) => updateCardField('cvv', event.target.value.replace(/\D/g, '').slice(0, 3))} />
+                  {cardErrors.cvv && <small id="simulated-card-cvv-error" className="simulated-card-field-error">{cardErrors.cvv}</small>}
+                </label>
+              </div>
+            </div>
+            <small className="simulated-payment-hint">Aprobadas: Visa 4111 1111 1111 1111 o Mastercard 5555 5555 5555 4444. Rechazada: Visa 4000 0000 0000 0002. Usa fecha vigente y CVC/CVV ficticio de 3 dígitos; los datos se descartan.</small>
+          </> : method === 'nequi' ? <>
+            <div className="simulated-method-fields">
+              <label>Celular Nequi de prueba
+                <input type="text" inputMode="numeric" autoComplete="off" maxLength={10} placeholder="3001234567" value={methodDetails.nequi.celular} onChange={(event) => updateMethodDetail('celular', event.target.value.replace(/\D/g, '').slice(0, 10))} />
+              </label>
+              <label>Código de confirmación de prueba
+                <input type="password" inputMode="numeric" autoComplete="off" maxLength={6} placeholder="123456" value={methodDetails.nequi.codigo_confirmacion} onChange={(event) => updateMethodDetail('codigo_confirmacion', event.target.value.replace(/\D/g, '').slice(0, 6))} />
+              </label>
+            </div>
+            <small className="simulated-payment-hint">Usa un celular ficticio de 10 dígitos que empiece por 3 y el código de prueba 123456.</small>
+          </> : method === 'pse' ? <>
+            <div className="simulated-method-fields">
+              <label>Banco
+                <select value={methodDetails.pse.banco} onChange={(event) => updateMethodDetail('banco', event.target.value)}>
+                  <option value="">Selecciona un banco</option>
+                  <option value="bancolombia">Bancolombia</option>
+                  <option value="davivienda">Davivienda</option>
+                  <option value="bogota">Banco de Bogotá</option>
+                  <option value="bbva">BBVA Colombia</option>
+                  <option value="cajasocial">Banco Caja Social</option>
+                </select>
+              </label>
+              <label>Tipo de documento
+                <select value={methodDetails.pse.tipo_documento} onChange={(event) => updateMethodDetail('tipo_documento', event.target.value)}>
+                  <option value="cc">Cédula de ciudadanía</option>
+                  <option value="ce">Cédula de extranjería</option>
+                  <option value="ti">Tarjeta de identidad</option>
+                  <option value="nit">NIT</option>
+                  <option value="pasaporte">Pasaporte</option>
+                </select>
+              </label>
+              <label>Número de documento
+                <input type="text" autoComplete="off" maxLength={15} value={methodDetails.pse.documento} onChange={(event) => updateMethodDetail('documento', event.target.value.replace(/[^a-zA-Z0-9]/g, '').slice(0, 15))} />
+              </label>
+              <label>Correo electrónico
+                <input type="email" autoComplete="off" maxLength={254} placeholder="cliente@ejemplo.com" value={methodDetails.pse.correo} onChange={(event) => updateMethodDetail('correo', event.target.value)} />
+              </label>
+            </div>
+            <small className="simulated-payment-hint">Se validan el banco y el formato de los datos ficticios. Nunca ingreses claves bancarias.</small>
+          </> : method === 'bancolombia' ? <>
+            <div className="simulated-method-fields">
+              <label>Número de cuenta o celular ficticio
+                <input type="text" inputMode="numeric" autoComplete="off" maxLength={20} placeholder="3001234567" value={methodDetails.bancolombia.cuenta_o_celular} onChange={(event) => updateMethodDetail('cuenta_o_celular', event.target.value.replace(/\D/g, '').slice(0, 20))} />
+              </label>
+              <label>Código de confirmación de prueba
+                <input type="password" inputMode="numeric" autoComplete="off" maxLength={6} placeholder="123456" value={methodDetails.bancolombia.codigo_confirmacion} onChange={(event) => updateMethodDetail('codigo_confirmacion', event.target.value.replace(/\D/g, '').slice(0, 6))} />
+              </label>
+            </div>
+            <small className="simulated-payment-hint">Usa un celular ficticio colombiano o una cuenta de 6 a 20 dígitos y el código 123456. No se solicita PIN.</small>
+          </> : <>
+            <div className="simulated-method-fields">
+              <label className="simulated-method-field-wide">Correo de PayPal de prueba
+                <input type="email" autoComplete="off" maxLength={254} placeholder="cliente@ejemplo.com" value={methodDetails.paypal.correo} onChange={(event) => updateMethodDetail('correo', event.target.value)} />
+              </label>
+            </div>
+            <small className="simulated-payment-hint">Ingresa un correo ficticio válido. No se solicita ni se valida la contraseña de PayPal.</small>
+          </>}
+          <small className="simulated-payment-hint">Los datos se validan solo para esta demostración y no se guardan; el pedido conserva únicamente el método y la referencia simulada.</small>
         </fieldset>
         <button className="button button-primary button-wide" type="submit" disabled={paying}>{paying ? 'Procesando…' : `Pagar ${formatCOP(order.total)} (simulado)`}</button>
+        <button className="button button-outline button-wide simulated-payment-cancel" type="button" disabled={paying} onClick={() => navigate(`/pedido/${order.id_pedido}`, { state: { order }, replace: true })}>Cancelar transacción</button>
         <p className="checkout-payment-note">Si prefieres pagar más tarde, tu pedido queda pendiente en <Link to="/mis-pedidos">Mis pedidos</Link> con las existencias reservadas.</p>
       </form>
       <aside className="cart-summary checkout-summary">

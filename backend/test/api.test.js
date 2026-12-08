@@ -25,6 +25,32 @@ const app = require('../src/app');
     assert.equal(catalog.status, 200);
     assert.deepEqual((await catalog.json()).data, []);
 
+    const profileUpdate = await fetch(`http://127.0.0.1:${port}/api/auth/me`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    assert.equal(profileUpdate.status, 401);
+
+    const guestCheckout = await fetch(`http://127.0.0.1:${port}/api/pedidos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    assert.equal(guestCheckout.status, 401);
+
+    const guestPayment = await fetch(`http://127.0.0.1:${port}/api/pedidos/1/pago-simulado`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ metodo_pago_simulado: 'pse' })
+    });
+    assert.equal(guestPayment.status, 401);
+
+    const guestDashboard = await fetch(`http://127.0.0.1:${port}/api/dashboard`);
+    assert.equal(guestDashboard.status, 401);
+    const guestReport = await fetch(`http://127.0.0.1:${port}/api/dashboard/reporte`);
+    assert.equal(guestReport.status, 401);
+
     const legacy = await fetch(`http://127.0.0.1:${port}/api/equipos`);
     assert.equal(legacy.status, 404);
   } finally {

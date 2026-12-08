@@ -1,4 +1,7 @@
 import { SERVER_URL } from '../config/env';
+import { formatCOP } from './currency.js';
+
+export { formatCOP };
 
 export const BICYCLE_CATEGORIES = [
   { slug: 'carretera', label: 'Carretera', image: '/images/road-1.jpg', tagline: 'Velocidad para llegar más lejos', family: 'bicycle' },
@@ -61,12 +64,4 @@ export function variantOptions(article) {
 export function needsVariantSelection(article) {
   const { colors, sizes } = variantOptions(article);
   return colors.length > 0 || sizes.length > 0;
-}
-
-export function formatCOP(value) {
-  return new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    maximumFractionDigits: 0
-  }).format(Number(value || 0));
 }

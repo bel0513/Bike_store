@@ -7,7 +7,7 @@ const MAX_IMAGES_PER_ARTICLE = 8;
 const R2_PREFIX = 'articulos/';
 export const IMAGE_CONTENT_TYPES = { jpg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp' };
 
-const COLUMNS = 'id_articulo, id_admin, nombre, descripcion, categoria, marca, talla, colores_disponibles, tallas_disponibles, precio, unidades_disponibles, fecha_actualizacion';
+const COLUMNS = 'id_articulo, id_admin, nombre, descripcion, categoria, marca, talla, colores_disponibles, tallas_disponibles, precio, descuento_porcentaje, unidades_disponibles, fecha_actualizacion';
 const IMAGE_COLUMN = '(SELECT ai.ruta FROM articulo_imagen ai WHERE ai.id_articulo = articulo.id_articulo ORDER BY ai.orden, ai.id_imagen LIMIT 1) AS imagen';
 
 const out = (row) => ({ ...row, precio: moneyOut(row.precio) });
@@ -92,8 +92,8 @@ export async function createArticulo(env, input, adminId) {
   const data = validateArticle(input);
   const id_admin = positiveId(adminId, 'id_admin');
   const result = await env.DB.prepare(
-    'INSERT INTO articulo (id_admin, nombre, descripcion, categoria, marca, talla, colores_disponibles, tallas_disponibles, precio, unidades_disponibles) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-  ).bind(id_admin, data.nombre, data.descripcion, data.categoria, data.marca, data.talla, data.colores_disponibles, data.tallas_disponibles, data.precio, data.unidades_disponibles).run();
+    'INSERT INTO articulo (id_admin, nombre, descripcion, categoria, marca, talla, colores_disponibles, tallas_disponibles, precio, descuento_porcentaje, unidades_disponibles) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).bind(id_admin, data.nombre, data.descripcion, data.categoria, data.marca, data.talla, data.colores_disponibles, data.tallas_disponibles, data.precio, data.descuento_porcentaje, data.unidades_disponibles).run();
   return getArticuloAdminById(env, result.meta.last_row_id);
 }
 
@@ -102,8 +102,8 @@ export async function updateArticulo(env, value, input) {
   const data = validateArticle(input);
   await getArticuloAdminById(env, id);
   await env.DB.prepare(
-    'UPDATE articulo SET nombre = ?, descripcion = ?, categoria = ?, marca = ?, talla = ?, colores_disponibles = ?, tallas_disponibles = ?, precio = ?, unidades_disponibles = ?, fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_articulo = ?'
-  ).bind(data.nombre, data.descripcion, data.categoria, data.marca, data.talla, data.colores_disponibles, data.tallas_disponibles, data.precio, data.unidades_disponibles, id).run();
+    'UPDATE articulo SET nombre = ?, descripcion = ?, categoria = ?, marca = ?, talla = ?, colores_disponibles = ?, tallas_disponibles = ?, precio = ?, descuento_porcentaje = ?, unidades_disponibles = ?, fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_articulo = ?'
+  ).bind(data.nombre, data.descripcion, data.categoria, data.marca, data.talla, data.colores_disponibles, data.tallas_disponibles, data.precio, data.descuento_porcentaje, data.unidades_disponibles, id).run();
   return getArticuloAdminById(env, id);
 }
 

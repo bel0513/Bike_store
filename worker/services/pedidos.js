@@ -1,7 +1,7 @@
 import { AppError } from '../lib/http.js';
 import {
-  positiveId, requiredString, optionalString, nonNegativeInteger,
-  moneyToCents, centsToSql, dbMoneyToCents, moneyOut
+  positiveId, requiredString, optionalString, normalizeEmail, nonNegativeInteger,
+  moneyToCents, discountedPriceCents, centsToSql, dbMoneyToCents, moneyOut
 } from '../lib/validation.js';
 
 const ESTADO_PENDIENTE = 'pendiente';
@@ -14,12 +14,101 @@ const METODOS_PAGO_SIMULADO = new Map([
   ['nequi', 'Nequi (simulado)'],
   ['pse', 'PSE (simulado)'],
   ['bancolombia', 'Bancolombia (simulado)'],
-  ['visa', 'Visa (simulado)'],
-  ['mastercard', 'Mastercard (simulado)'],
-  ['paypal', 'PayPal (simulado)'],
-  ['paypak', 'PayPak (simulado)'],
-  ['otro', 'Otro método (simulado)']
+  ['paypal', 'PayPal (simulado)']
 ]);
+const TARJETAS_PRUEBA = new Map([
+  ['4111111111111111', { brand: 'Visa', outcome: 'approved' }],
+  ['5555555555554444', { brand: 'Mastercard', outcome: 'approved' }],
+  ['4000000000000002', { brand: 'Visa', outcome: 'rejected' }]
+]);
+const BANCOS_PSE = new Set(['bancolombia', 'davivienda', 'bogota', 'bbva', 'cajasocial']);
+const DOCUMENT_PATTERNS = {
+  cc: /^\d{6,10}$/,
+  ce: /^[a-zA-Z0-9]{6,12}$/,
+  ti: /^\d{6,10}$/,
+  nit: /^\d{9,10}$/,
+  pasaporte: /^[a-zA-Z0-9]{5,15}$/
+};
+
+function luhnValid(number) {
+  let sum = 0;
+  let doubleDigit = false;
+  for (let index = number.length - 1; index >= 0; index -= 1) {
+    let digit = Number(number[index]);
+    if (doubleDigit) {
+      digit *= 2;
+      if (digit > 9) digit -= 9;
+    }
+    sum += digit;
+    doubleDigit = !doubleDigit;
+  }
+  return sum % 10 === 0;
+}
+
+function simulatedCardMethod(card = {}) {
+  const holder = requiredString(card.titular, 'tarjeta.titular', 80);
+  if (holder.length < 2 || !/^[\p{L}\p{M} .'-]+$/u.test(holder)) {
+    throw new AppError('El nombre del titular no tiene un formato válido', 400);
+  }
+  const numberText = requiredString(card.numero_tarjeta, 'tarjeta.numero_tarjeta', 23);
+  if (!/^[\d -]+$/.test(numberText)) throw new AppError('El número de tarjeta de prueba no tiene un formato válido', 400);
+  const number = numberText.replace(/[ -]/g, '');
+  const testCard = TARJETAS_PRUEBA.get(number);
+  if (!testCard || !luhnValid(number)) throw new AppError('Usa una tarjeta de prueba Visa o Mastercard válida', 400);
+
+  const expiry = requiredString(card.vencimiento, 'tarjeta.vencimiento', 5);
+  const match = /^(0[1-9]|1[0-2])\/(\d{2})$/.exec(expiry);
+  if (!match) throw new AppError('El vencimiento debe tener el formato MM/AA', 400);
+  const month = Number(match[1]);
+  const year = 2000 + Number(match[2]);
+  const currentDate = new Date();
+  if (year < currentDate.getFullYear() || (year === currentDate.getFullYear() && month < currentDate.getMonth() + 1)) {
+    throw new AppError('La tarjeta de prueba está vencida', 400);
+  }
+  if (!/^\d{3}$/.test(requiredString(card.cvv, 'tarjeta.cvv', 3))) {
+    throw new AppError('El CVV debe tener 3 dígitos', 400);
+  }
+  if (testCard.outcome === 'rejected') {
+    throw new AppError('Transacción rechazada. Por favor intente con otro método de pago', 402);
+  }
+  return `${testCard.brand} (simulado)`;
+}
+
+function simulatedPaymentMethod(methodKey, input = {}) {
+  if (methodKey === 'tarjeta') return simulatedCardMethod(input.tarjeta);
+  if (!METODOS_PAGO_SIMULADO.has(methodKey)) throw new AppError('Elige un método de pago de demostración disponible', 400);
+  const details = input.datos_metodo || {};
+
+  if (methodKey === 'nequi') {
+    const phone = requiredString(details.celular, 'datos_metodo.celular', 10);
+    if (!/^3\d{9}$/.test(phone)) throw new AppError('El celular Nequi debe tener 10 dígitos y empezar por 3', 400);
+    if (requiredString(details.codigo_confirmacion, 'datos_metodo.codigo_confirmacion', 6) !== '123456') {
+      throw new AppError('El código ficticio de Nequi es 123456', 400);
+    }
+  } else if (methodKey === 'pse') {
+    const bank = requiredString(details.banco, 'datos_metodo.banco', 30);
+    if (!BANCOS_PSE.has(bank)) throw new AppError('Selecciona un banco disponible para PSE', 400);
+    const documentType = requiredString(details.tipo_documento, 'datos_metodo.tipo_documento', 15);
+    const documentPattern = DOCUMENT_PATTERNS[documentType];
+    const document = requiredString(details.documento, 'datos_metodo.documento', 15);
+    if (!documentPattern || !documentPattern.test(document)) {
+      throw new AppError('El documento no tiene un formato válido para el tipo seleccionado', 400);
+    }
+    normalizeEmail(details.correo);
+  } else if (methodKey === 'bancolombia') {
+    const account = requiredString(details.cuenta_o_celular, 'datos_metodo.cuenta_o_celular', 20);
+    if (!/^(?:3\d{9}|\d{6,20})$/.test(account)) {
+      throw new AppError('Ingresa un celular colombiano o número de cuenta ficticio válido', 400);
+    }
+    if (requiredString(details.codigo_confirmacion, 'datos_metodo.codigo_confirmacion', 6) !== '123456') {
+      throw new AppError('El código ficticio de Bancolombia es 123456', 400);
+    }
+  } else if (methodKey === 'paypal') {
+    normalizeEmail(details.correo);
+  }
+
+  return METODOS_PAGO_SIMULADO.get(methodKey);
+}
 
 const PEDIDO_COLUMNS = 'id_pedido, id_cliente, numero_orden, subtotal, total, departamento_envio, ciudad_envio, direccion_envio, telefono_envio, costo_envio, estado';
 const pedidoOut = (row) => ({ ...row, subtotal: moneyOut(row.subtotal), costo_envio: moneyOut(row.costo_envio ?? 0), total: moneyOut(row.total) });
@@ -137,7 +226,7 @@ export async function createPedido(env, input = {}, user) {
 
   const placeholders = ids.map(() => '?').join(', ');
   const { results: articleRows } = await env.DB.prepare(
-    `SELECT id_articulo, nombre, precio, unidades_disponibles, talla, colores_disponibles, tallas_disponibles FROM articulo WHERE id_articulo IN (${placeholders}) AND activo = 1 ORDER BY id_articulo`
+    `SELECT id_articulo, nombre, precio, descuento_porcentaje, unidades_disponibles, talla, colores_disponibles, tallas_disponibles FROM articulo WHERE id_articulo IN (${placeholders}) AND activo = 1 ORDER BY id_articulo`
   ).bind(...ids).all();
   const articles = new Map(articleRows.map((r) => [Number(r.id_articulo), r]));
   if (articles.size !== ids.length) throw new AppError('Uno o más artículos no existen', 404);
@@ -153,7 +242,8 @@ export async function createPedido(env, input = {}, user) {
       throw new AppError(`Existencias insuficientes para: ${article.nombre}`, 409);
     }
     const variant = validatedVariant(item, article);
-    const priceCents = dbMoneyToCents(article.precio);
+    const basePriceCents = dbMoneyToCents(article.precio);
+    const priceCents = discountedPriceCents(basePriceCents, article.descuento_porcentaje ?? 0);
     const subtotalCents = priceCents * item.cantidad;
     totalCents += subtotalCents;
     if (!Number.isSafeInteger(totalCents)) throw new AppError('El total calculado es demasiado alto', 400);
@@ -279,8 +369,8 @@ export async function pagarPedidoSimulado(env, value, input = {}, user) {
   if (user.tipo_usuario !== 'cliente') throw new AppError('Solo una cuenta de cliente puede pagar pedidos', 403);
   const id_pedido = positiveId(value, 'id_pedido');
   const methodKey = optionalString(input.metodo_pago_simulado, 'metodo_pago_simulado', 30)?.toLocaleLowerCase('es') || null;
-  if (!methodKey || !METODOS_PAGO_SIMULADO.has(methodKey)) throw new AppError('Elige un método de pago de demostración', 400);
-  const metodo = METODOS_PAGO_SIMULADO.get(methodKey);
+  if (!methodKey) throw new AppError('Elige un método de pago de demostración', 400);
+  const metodo = simulatedPaymentMethod(methodKey, input);
 
   const order = await env.DB.prepare('SELECT id_pedido, numero_orden, total, estado FROM pedido WHERE id_pedido = ? AND id_cliente = ?')
     .bind(id_pedido, user.id).first();

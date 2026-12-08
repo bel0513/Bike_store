@@ -135,7 +135,7 @@ test('Listado: muestra nombre, correo, rol y estado de cada usuario, sin exponer
 test('Escenario 1: cambiar el rol a Administrador otorga permisos sin perder el historial del cliente', async () => {
   const db = fakeDb();
   await withServer(async (root) => {
-    const res = await send(`${root}/usuarios/cliente/1/rol`, 'PATCH', adminToken, { rol: 'administrador' });
+    const res = await send(`${root}/usuarios/cliente/1/rol`, 'PUT', adminToken, { rol: 'administrador' });
     assert.equal(res.status, 200);
     const { data } = await res.json();
     assert.equal(data.rol, 'administrador');
@@ -178,7 +178,7 @@ test('Escenario 2: inactivar una cuenta impide iniciar sesión y conserva el his
   await withServer(async (root) => {
     assert.equal((await send(`${root}/usuarios`, 'GET', anaToken)).status, 403, 'antes: cliente activo, sin permisos de admin');
 
-    const res = await send(`${root}/usuarios/cliente/1/estado`, 'PATCH', adminToken, { activo: false });
+    const res = await send(`${root}/usuarios/cliente/1/estado`, 'PUT', adminToken, { activo: false });
     assert.equal(res.status, 200);
     assert.equal((await res.json()).data.activo, 0);
     assert.equal(db.cliente.find((c) => c.id_cliente === 1).nombre_completo, 'Ana Cliente', 'la fila se conserva');
@@ -190,7 +190,7 @@ test('Escenario 2: inactivar una cuenta impide iniciar sesión y conserva el his
     assert.equal(wrongPassword.status, 401, 'con clave incorrecta no se revela que la cuenta existe');
     assert.equal((await send(`${root}/usuarios`, 'GET', anaToken)).status, 401, 'su sesión abierta también queda bloqueada');
 
-    const back = await send(`${root}/usuarios/cliente/1/estado`, 'PATCH', adminToken, { activo: true });
+    const back = await send(`${root}/usuarios/cliente/1/estado`, 'PUT', adminToken, { activo: true });
     assert.equal((await back.json()).data.activo, 1);
     assert.equal((await login(root, 'ana@test.local', 'ClaveAna123')).status, 200);
   });

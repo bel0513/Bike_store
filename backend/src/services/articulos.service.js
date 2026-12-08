@@ -11,7 +11,7 @@ const IMAGE_COLUMN = '(SELECT ai.ruta FROM articulo_imagen ai WHERE ai.id_articu
 
 async function listArticulos() {
   const [rows] = await pool.execute(
-    'SELECT id_articulo, id_admin, nombre, descripcion, categoria, marca, talla, colores_disponibles, tallas_disponibles, precio, unidades_disponibles, fecha_actualizacion, ' + IMAGE_COLUMN + ' FROM articulo WHERE activo = 1 ORDER BY id_articulo DESC'
+    'SELECT id_articulo, id_admin, nombre, descripcion, categoria, marca, talla, colores_disponibles, tallas_disponibles, precio, descuento_porcentaje, unidades_disponibles, fecha_actualizacion, ' + IMAGE_COLUMN + ' FROM articulo WHERE activo = 1 ORDER BY id_articulo DESC'
   );
   return rows;
 }
@@ -19,7 +19,7 @@ async function listArticulos() {
 async function getArticuloById(value) {
   const id = positiveId(value, 'id_articulo');
   const [rows] = await pool.execute(
-    'SELECT id_articulo, id_admin, nombre, descripcion, categoria, marca, talla, colores_disponibles, tallas_disponibles, precio, unidades_disponibles, fecha_actualizacion, ' + IMAGE_COLUMN + ' FROM articulo WHERE id_articulo = ? AND activo = 1 LIMIT 1',
+    'SELECT id_articulo, id_admin, nombre, descripcion, categoria, marca, talla, colores_disponibles, tallas_disponibles, precio, descuento_porcentaje, unidades_disponibles, fecha_actualizacion, ' + IMAGE_COLUMN + ' FROM articulo WHERE id_articulo = ? AND activo = 1 LIMIT 1',
     [id]
   );
   if (!rows.length) throw new AppError('Artículo no encontrado', 404);
@@ -31,7 +31,7 @@ async function getArticuloById(value) {
 }
 
 // --- Vistas de administrador: incluyen artículos inactivos y el campo "activo". ---
-const ADMIN_COLUMNS = 'id_articulo, id_admin, nombre, descripcion, categoria, marca, talla, colores_disponibles, tallas_disponibles, precio, unidades_disponibles, activo, fecha_actualizacion, ';
+const ADMIN_COLUMNS = 'id_articulo, id_admin, nombre, descripcion, categoria, marca, talla, colores_disponibles, tallas_disponibles, precio, descuento_porcentaje, unidades_disponibles, activo, fecha_actualizacion, ';
 
 async function listArticulosAdmin() {
   const [rows] = await pool.execute(
@@ -70,8 +70,8 @@ async function createArticulo(input, adminId) {
   const data = validateArticle(input);
   const id_admin = positiveId(adminId, 'id_admin');
   const [result] = await pool.execute(
-    'INSERT INTO articulo (id_admin, nombre, descripcion, categoria, marca, talla, colores_disponibles, tallas_disponibles, precio, unidades_disponibles) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [id_admin, data.nombre, data.descripcion, data.categoria, data.marca, data.talla, data.colores_disponibles, data.tallas_disponibles, data.precio, data.unidades_disponibles]
+    'INSERT INTO articulo (id_admin, nombre, descripcion, categoria, marca, talla, colores_disponibles, tallas_disponibles, precio, descuento_porcentaje, unidades_disponibles) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [id_admin, data.nombre, data.descripcion, data.categoria, data.marca, data.talla, data.colores_disponibles, data.tallas_disponibles, data.precio, data.descuento_porcentaje, data.unidades_disponibles]
   );
   return getArticuloAdminById(result.insertId);
 }
@@ -81,8 +81,8 @@ async function updateArticulo(value, input) {
   const data = validateArticle(input);
   await getArticuloAdminById(id);
   await pool.execute(
-    'UPDATE articulo SET nombre = ?, descripcion = ?, categoria = ?, marca = ?, talla = ?, colores_disponibles = ?, tallas_disponibles = ?, precio = ?, unidades_disponibles = ?, fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_articulo = ?',
-    [data.nombre, data.descripcion, data.categoria, data.marca, data.talla, data.colores_disponibles, data.tallas_disponibles, data.precio, data.unidades_disponibles, id]
+    'UPDATE articulo SET nombre = ?, descripcion = ?, categoria = ?, marca = ?, talla = ?, colores_disponibles = ?, tallas_disponibles = ?, precio = ?, descuento_porcentaje = ?, unidades_disponibles = ?, fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_articulo = ?',
+    [data.nombre, data.descripcion, data.categoria, data.marca, data.talla, data.colores_disponibles, data.tallas_disponibles, data.precio, data.descuento_porcentaje, data.unidades_disponibles, id]
   );
   return getArticuloAdminById(id);
 }

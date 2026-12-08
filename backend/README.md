@@ -7,6 +7,8 @@ API con Express 5, MySQL, bcrypt y JWT. Usa directamente el modelo `cliente`, `t
 1. Si la base todavía no tiene `articulo.categoria`, ejecuta [`../sql/migrations/2026-11-18-add-articulo-categoria.sql`](../sql/migrations/2026-11-18-add-articulo-categoria.sql). Después ejecuta [`../sql/migrations/2026-11-18-add-articulo-marca-talla.sql`](../sql/migrations/2026-11-18-add-articulo-marca-talla.sql) para agregar los campos opcionales de marca y talla; ambas migraciones preservan artículos y pedidos.
    Ejecuta también [`../sql/migrations/2026-11-18-add-articulo-variantes.sql`](../sql/migrations/2026-11-18-add-articulo-variantes.sql), que agrega opciones de color/talla y columnas de variante en los detalles existentes sin borrar datos.
    Ejecuta además [`../sql/migrations/2026-11-24-add-articulo-activo.sql`](../sql/migrations/2026-11-24-add-articulo-activo.sql) (activar/inactivar artículos) y [`../sql/migrations/2026-12-03-add-usuario-estado-rol.sql`](../sql/migrations/2026-12-03-add-usuario-estado-rol.sql), que agrega el estado de cuenta (`activo`) y la revocación del rol de administrador (`revocado`). Es aditiva y repetible: todas las cuentas existentes quedan activas.
+   Para el checkout MySQL, ejecuta también [`../sql/migrations/2026-12-06-add-pedido-direccion-costo-envio.sql`](../sql/migrations/2026-12-06-add-pedido-direccion-costo-envio.sql), que agrega la dirección de entrega y el costo del envío a pedidos existentes.
+   Ejecuta [`../sql/actualizar_bike_store.sql`](../sql/actualizar_bike_store.sql) para agregar el porcentaje de descuento y la tabla de imágenes del catálogo; también revierte el rol temporal de Soporte si se había aplicado.
    Opcionalmente, después de preparar el esquema y tener al menos un administrador, ejecuta [`../sql/demo/2026-11-18-bicicletas-demostracion.sql`](../sql/demo/2026-11-18-bicicletas-demostracion.sql) para insertar cuatro bicicletas de muestra. Completa las opciones de esos productos solo cuando sus listas estén vacías; no cambia precios ni stock existentes. Precios, colores y tallas son ilustrativos/editables, no disponibilidad comercial confirmada.
    No ejecutes [`../sql/bike_store.sql`](../sql/bike_store.sql) para actualizar una base existente: incluye `DROP DATABASE IF EXISTS bike_store` y puede borrar todas las tablas y datos. Ese archivo sirve como referencia del esquema completo, no como migración.
 2. Copia `.env.example` como `.env` y completa los datos de tu MySQL. Genera `JWT_SECRET` con un valor aleatorio largo; no subas `.env` a Git ni lo compartas.
@@ -36,10 +38,23 @@ API con Express 5, MySQL, bcrypt y JWT. Usa directamente el modelo `cliente`, `t
 | GET | `/api/pedidos` | JWT | Clientes ven los propios; administradores ven todos |
 | GET | `/api/pedidos/:id` | Propietario o administrador | Consulta pedido y detalle |
 | POST | `/api/pedidos` | Cliente | Crea un pedido y reserva stock en una transacción |
+| POST | `/api/pedidos/:id/pago-simulado` | Propietario (cliente) | Valida y registra un pago de demostración sin contactar al banco ni guardar datos de tarjeta |
 | PATCH | `/api/pedidos/:id/cancelar` | Propietario o administrador | Cancela solo si sigue pendiente y devuelve stock una vez |
 | POST | `/api/pedidos/:id/pagos` | Administrador | Registra y confirma un pago previamente verificado fuera de esta API |
+| GET | `/api/dashboard` | Administrador | Métricas y ventas agrupadas por día o mes; admite `desde` y `hasta` (`AAAA-MM-DD`) |
+| GET | `/api/dashboard/reporte` | Administrador | Detalle de pedidos, productos e inventario para exportar a PDF/Excel |
 
 Las respuestas de inicio de sesión incluyen `user` y `token` en el nivel superior. Para las rutas protegidas envía `Authorization: Bearer <token>`.
+
+El pago simulado valida los datos en el servidor y los descarta; solo persiste el método y una referencia `SIMULADO-*`. No se comunica con bancos/proveedores, no verifica fondos ni cobra. Usa exclusivamente datos ficticios: no envíes credenciales ni información real.
+
+- **Tarjeta:** `metodo_pago_simulado: "tarjeta"` y `tarjeta` con titular, número de prueba, vencimiento (`MM/AA`) y CVV. Visa `4111111111111111` y Mastercard `5555555555554444` simulan aprobación; Visa `4000000000000002` simula rechazo. Todos requieren fecha vigente y CVV de tres dígitos.
+- **Nequi:** `datos_metodo` contiene `celular` colombiano de 10 dígitos iniciado por 3 y `codigo_confirmacion: "123456"` (código ficticio).
+- **PSE:** `datos_metodo` contiene `banco` (`bancolombia`, `davivienda`, `bogota`, `bbva` o `cajasocial`), `tipo_documento`, `documento` y `correo`.
+- **Bancolombia:** `datos_metodo` contiene `cuenta_o_celular` ficticio y `codigo_confirmacion: "123456"`.
+- **PayPal:** `datos_metodo` contiene un `correo` ficticio válido; nunca se solicita la contraseña.
+
+PayPak y “Otro método” no están disponibles.
 
 ## Registro y login
 
@@ -107,6 +122,7 @@ Crear pedido con token de cliente:
 {
   "departamento_envio": "Cundinamarca",
   "ciudad_envio": "Bogotá",
+  "direccion_envio": "Calle 10 # 20-30",
   "telefono_envio": "+573001234567",
   "metodo_pago_simulado": "nequi",
   "items": [
@@ -116,7 +132,7 @@ Crear pedido con token de cliente:
 }
 ```
 
-Cada variante se valida contra las listas configuradas, queda guardada en el detalle, y se mantiene en una línea distinta de la misma bicicleta. El servidor suma cantidades de todas las variantes al validar y reservar stock, obtiene precios vigentes de MySQL y calcula `subtotal` y `total`; el envío se coordina aparte y su costo no está incluido. Si falla cualquier paso, hace rollback.
+Cada variante se valida contra las listas configuradas, queda guardada en el detalle, y se mantiene en una línea distinta de la misma bicicleta. El servidor exige departamento, ciudad y dirección, suma cantidades de todas las variantes al validar y reservar stock, obtiene precios vigentes de MySQL y calcula `subtotal`, el costo fijo de envío de `$15.000 COP` y el `total`. El pedido queda pendiente de pago hasta el siguiente paso. Si falla cualquier paso, hace rollback.
 
 La cancelación solo se permite para pedidos `pendiente`. El bloqueo transaccional del pedido y el cambio de estado a `cancelado` se hacen junto con la devolución de existencias; un segundo intento responde `409` y no suma el stock otra vez. Los pedidos pagados no se pueden cancelar con esta ruta.
 
@@ -124,7 +140,7 @@ La cancelación solo se permite para pedidos `pendiente`. El bloqueo transaccion
 
 ## Pagos
 
-El checkout permite elegir Nequi, PSE, Bancolombia, Visa, Mastercard, PayPal, PayPak u otro método solo para probar el flujo. El cliente envía `metodo_pago_simulado` en la creación del pedido; el servidor guarda un método marcado `(simulado)`, una referencia `SIMULADO-*` y el estado `pagado`, todo en la misma transacción de creación. No hay pasarela, transacción de dinero ni campos para número, vencimiento, CVV o claves. Este resultado es una demostración, no una confirmación de cobro real.
+El checkout crea primero una orden pendiente y después envía `metodo_pago_simulado` y los datos de prueba a `POST /api/pedidos/:id/pago-simulado`. El servidor valida esos datos, marca la orden pagada y guarda únicamente el método `(simulado)` y una referencia `SIMULADO-*`. No hay pasarela ni confirmación de cobro real.
 
 La ruta administrativa `POST /api/pedidos/:id/pagos` se conserva para registrar un pago verificado por fuera de la API; el importe debe coincidir con el total. Ejemplo:
 

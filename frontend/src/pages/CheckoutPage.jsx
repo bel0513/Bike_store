@@ -6,6 +6,7 @@ import { useCart } from '../context/CartContext';
 import { createPedido } from '../services/pedidos.service';
 import { getProfile } from '../services/auth.service';
 import { formatCOP } from '../utils/catalog';
+import { discountedPrice, hasDiscount } from '../utils/pricing';
 import { SHIPPING_COST } from '../utils/shipping';
 
 const ADDRESS_ERROR = 'Debe ingresar una dirección de envío válida';
@@ -125,7 +126,7 @@ export default function CheckoutPage() {
 
       <aside className="cart-summary checkout-summary">
         <h2>Tu pedido</h2>
-        {items.map((item) => <div className="checkout-line" key={item.cart_key}><span>{item.cantidad} × {item.nombre}{(item.color_seleccionado || item.talla_seleccionada) && <small className="checkout-variant">{[item.color_seleccionado && `Color: ${item.color_seleccionado}`, item.talla_seleccionada && `Talla: ${item.talla_seleccionada}`].filter(Boolean).join(' · ')}</small>}</span><b>{formatCOP(Number(item.precio) * Number(item.cantidad))}</b></div>)}
+        {items.map((item) => <div className="checkout-line" key={item.cart_key}><span>{item.cantidad} × {item.nombre}{(item.color_seleccionado || item.talla_seleccionada) && <small className="checkout-variant">{[item.color_seleccionado && `Color: ${item.color_seleccionado}`, item.talla_seleccionada && `Talla: ${item.talla_seleccionada}`].filter(Boolean).join(' · ')}</small>}{hasDiscount(item) && <small className="checkout-variant">-{Number(item.descuento_porcentaje)}% de descuento</small>}</span><b>{formatCOP(discountedPrice(item) * Number(item.cantidad))}</b></div>)}
         <div><span>Subtotal</span><b>{formatCOP(total)}</b></div>
         <div><span>Envío</span><b>{formatCOP(SHIPPING_COST)}</b></div>
         <div className="summary-total"><span>Total a pagar</span><b>{formatCOP(grandTotal)}</b></div>

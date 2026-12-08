@@ -7,7 +7,7 @@ const { positiveId } = require('../utils/validation');
 //   - Asignar "administrador": se crea (o se reactiva) la fila de `administrador` con el mismo correo
 //     y contraseña. La fila de `cliente` y su historial de compras se conservan.
 //   - Asignar "cliente": la fila de `administrador` se marca `revocado = 1` (no se borra porque
-//     articulo.id_admin la referencia) y, si la persona no tenía fila de cliente, se crea.
+//     articulo.id_admin la referencia) y, si hace falta, se crea la fila de cliente.
 // Rol vigente de una persona (identificada por su correo): administrador si tiene fila de
 // administrador no revocada; en cualquier otro caso, cliente.
 const ROLES = ['cliente', 'administrador'];
@@ -124,7 +124,7 @@ async function setUsuarioRol(actor, tipoValueRaw, idRaw, rol) {
         );
       }
     });
-  } else {
+  } else if (hasAdminRole(admin)) {
     await inTransaction(async (connection) => {
       if (client) {
         await connection.execute('UPDATE cliente SET activo = ? WHERE id_cliente = ?', [Number(admin.activo), client.id_cliente]);

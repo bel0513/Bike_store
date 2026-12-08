@@ -13,7 +13,7 @@ async function setRol(req, res, next) {
     const data = await usuariosService.setUsuarioRol(req.user, req.params.tipo, req.params.id, req.body?.rol);
     const message = data.rol === 'administrador'
       ? 'Rol actualizado: la cuenta ahora tiene permisos de administrador (aplican en su próximo inicio de sesión)'
-      : 'Rol actualizado: la cuenta ya no tiene permisos de administrador';
+      : 'Rol actualizado a Cliente: la cuenta no tiene permisos administrativos';
     return res.json({ ok: true, message, data });
   } catch (error) {
     return next(error);

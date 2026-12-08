@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
 import { getArticulos } from '../services/articulos.service';
 import { ACCESSORY_CATEGORIES, BICYCLE_CATEGORIES, CATEGORIES, categoryLabel, formatCOP, variantOptions } from '../utils/catalog';
+import { discountedPrice } from '../utils/pricing';
 
 const ITEMS_PER_PAGE = 9;
 const BIKE_CATEGORY_LABELS = {
@@ -21,6 +22,7 @@ export default function CategoryPage({ allCategories = false, family = null }) {
   const { slug = '' } = useParams();
   const category = allCategories ? null : CATEGORIES.find((item) => item.slug === slug);
   const [articles, setArticles] = useState([]);
+  const [searchInput, setSearchInput] = useState('');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('recommended');
   const [selectedCategories, setSelectedCategories] = useState([]);
@@ -58,7 +60,7 @@ export default function CategoryPage({ allCategories = false, family = null }) {
   }), [articles, scopeFamily]);
 
   const priceBounds = useMemo(() => {
-    const prices = scopedArticles.map((item) => Number(item.precio)).filter(Number.isFinite);
+    const prices = scopedArticles.map(discountedPrice).filter(Number.isFinite);
     if (!prices.length) return { min: 0, max: 0 };
     return {
       min: Math.floor(Math.min(...prices) / 100000) * 100000,
@@ -77,13 +79,13 @@ export default function CategoryPage({ allCategories = false, family = null }) {
     if (selectedCategories.length) list = list.filter((item) => selectedCategories.includes(item.categoria));
     if (selectedBrands.length) list = list.filter((item) => selectedBrands.includes((item.marca || '').trim()));
     if (selectedSizes.length) list = list.filter((item) => variantOptions(item).sizes.some((size) => selectedSizes.includes(size)));
-    if (priceBounds.max > priceBounds.min || priceRange) list = list.filter((item) => Number(item.precio) >= priceMin && Number(item.precio) <= priceMax);
+    if (priceBounds.max > priceBounds.min || priceRange) list = list.filter((item) => discountedPrice(item) >= priceMin && discountedPrice(item) <= priceMax);
     if (query.trim()) {
       const search = query.trim().toLocaleLowerCase('es');
       list = list.filter((item) => `${item.nombre} ${item.descripcion || ''} ${item.marca || ''} ${item.categoria}`.toLocaleLowerCase('es').includes(search));
     }
-    if (sort === 'price-low') list.sort((a, b) => Number(a.precio) - Number(b.precio));
-    else if (sort === 'price-high') list.sort((a, b) => Number(b.precio) - Number(a.precio));
+    if (sort === 'price-low') list.sort((a, b) => discountedPrice(a) - discountedPrice(b));
+    else if (sort === 'price-high') list.sort((a, b) => discountedPrice(b) - discountedPrice(a));
     else if (sort === 'name') list.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
     else list.sort((a, b) => Number(b.id_articulo) - Number(a.id_articulo));
     return list;
@@ -102,6 +104,7 @@ export default function CategoryPage({ allCategories = false, family = null }) {
     setter(current.includes(value) ? current.filter((entry) => entry !== value) : [...current, value]);
   }
   function clearFilters() {
+    setSearchInput('');
     setQuery('');
     setSelectedCategories([]);
     setSelectedBrands([]);
@@ -131,7 +134,7 @@ export default function CategoryPage({ allCategories = false, family = null }) {
             return <FilterCheckbox key={item.slug} label={label} count={count} checked={selectedCategories.includes(item.slug)} onChange={() => toggleValue(item.slug, selectedCategories, setSelectedCategories)} />;
           })}</section>
 
-          <section className="filter-section"><h3>Rango de precio</h3><div className="price-range-values"><span>{formatCOP(priceMin)}</span><span>{formatCOP(priceMax)}</span></div><div className="price-range-sliders"><label><span className="sr-only">Precio mínimo</span><input aria-label="Precio mínimo" type="range" min={priceBounds.min} max={priceBounds.max || priceBounds.min} step={priceStep} value={priceMin} onChange={(event) => setRangePart('min', event.target.value)} disabled={priceBounds.max <= priceBounds.min} /></label><label><span className="sr-only">Precio máximo</span><input aria-label="Precio máximo" type="range" min={priceBounds.min} max={priceBounds.max || priceBounds.min} step={priceStep} value={priceMax} onChange={(event) => setRangePart('max', event.target.value)} disabled={priceBounds.max <= priceBounds.min} /></label></div><div className="price-range-inputs"><label><span className="sr-only">Desde</span><input type="number" aria-label="Precio desde" value={priceMin} min={priceBounds.min} max={priceMax} step={priceStep} onChange={(event) => setRangePart('min', event.target.value)} /></label><span>—</span><label><span className="sr-only">Hasta</span><input type="number" aria-label="Precio hasta" value={priceMax} min={priceMin} max={priceBounds.max} step={priceStep} onChange={(event) => setRangePart('max', event.target.value)} /></label></div></section>
+          <section className="filter-section"><h3>Rango de precio</h3><div className="price-range-values"><span>{formatCOP(priceMin)}</span><span>{formatCOP(priceMax)}</span></div><div className="price-range-sliders"><input aria-label="Precio mínimo" type="range" min={priceBounds.min} max={priceBounds.max || priceBounds.min} step={priceStep} value={priceMin} onChange={(event) => setRangePart('min', event.target.value)} disabled={priceBounds.max <= priceBounds.min} /><input aria-label="Precio máximo" type="range" min={priceBounds.min} max={priceBounds.max || priceBounds.min} step={priceStep} value={priceMax} onChange={(event) => setRangePart('max', event.target.value)} disabled={priceBounds.max <= priceBounds.min} /></div><div className="price-range-inputs"><label><span className="sr-only">Desde</span><input type="number" aria-label="Precio desde" value={priceMin} min={priceBounds.min} max={priceMax} step={priceStep} onChange={(event) => setRangePart('min', event.target.value)} /></label><span>—</span><label><span className="sr-only">Hasta</span><input type="number" aria-label="Precio hasta" value={priceMax} min={priceMin} max={priceBounds.max} step={priceStep} onChange={(event) => setRangePart('max', event.target.value)} /></label></div></section>
 
           <section className="filter-section"><h3>Marcas</h3>{brands.length ? brands.map((brand) => <FilterCheckbox key={brand} label={brand} count={scopedArticles.filter((item) => item.marca === brand).length} checked={selectedBrands.includes(brand)} onChange={() => toggleValue(brand, selectedBrands, setSelectedBrands)} />) : <p className="filter-empty">Las marcas aparecerán al cargar bicicletas.</p>}</section>
 
@@ -140,11 +143,11 @@ export default function CategoryPage({ allCategories = false, family = null }) {
         </aside>
 
         <section className="catalog-results-panel" aria-label="Productos disponibles">
-          <div className="catalog-results-toolbar"><label className="search-field"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar bicicleta o marca" /></label><span>{results.length} {results.length === 1 ? 'resultado' : 'resultados'}</span></div>
+          <div className="catalog-results-toolbar"><form className="search-field" role="search" aria-label="Buscar productos" onSubmit={(event) => { event.preventDefault(); setQuery(searchInput.trim()); setCurrentPage(1); }}><label className="sr-only" htmlFor="catalog-search">Buscar por nombre o descripción</label><input id="catalog-search" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="Buscar por nombre o descripción" /><button type="submit" aria-label="Buscar productos"><Search size={16} /></button></form><span>{results.length} {results.length === 1 ? 'resultado' : 'resultados'}</span></div>
           {error ? <div className="notice notice-error">No fue posible cargar los artículos: {error}</div> : loading ? <div className="loading-line">Cargando productos…</div> : pageItems.length ? <>
             <div className="product-grid catalog-product-grid">{pageItems.map((article, index) => <ProductCard key={article.id_articulo} article={article} index={index} />)}</div>
             {pageCount > 1 && <nav className="catalog-pagination" aria-label="Paginación"><button type="button" onClick={() => setCurrentPage((page) => Math.max(1, page - 1))} disabled={safePage === 1}><ArrowLeft size={14} /> Anterior</button>{Array.from({ length: pageCount }, (_, index) => index + 1).map((page) => <button type="button" key={page} className={page === safePage ? 'active' : ''} aria-current={page === safePage ? 'page' : undefined} onClick={() => setCurrentPage(page)}>{page}</button>)}<button type="button" onClick={() => setCurrentPage((page) => Math.min(pageCount, page + 1))} disabled={safePage === pageCount}>Siguiente <ArrowRight size={14} /></button></nav>}
-          </> : <div className="empty-catalog catalog-empty"><div className="empty-icon"><Bike size={23} /></div><h2>No encontramos productos</h2><p>Prueba ajustando la categoría, el precio, la marca o la talla.</p><button className="button button-primary" type="button" onClick={clearFilters}>Limpiar filtros</button></div>}
+          </> : <div className="empty-catalog catalog-empty"><div className="empty-icon"><Bike size={23} /></div><h2>No se encontraron productos que coincidan con tu búsqueda</h2><p>Prueba con otras palabras o limpia los filtros para ver más productos.</p><button className="button button-primary" type="button" onClick={clearFilters}>Limpiar filtros</button></div>}
         </section>
       </div>
     </div>

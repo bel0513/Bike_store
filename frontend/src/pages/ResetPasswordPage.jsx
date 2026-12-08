@@ -14,6 +14,7 @@ export default function ResetPasswordPage() {
 
   async function submit(event) {
     event.preventDefault(); setError('');
+    if (!/(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{8,}/.test(password)) { setError('La contraseña debe tener al menos 8 caracteres, con una mayúscula, una minúscula, un número y un carácter especial.'); return; }
     if (password !== confirm) { setError('Las contraseñas no coinciden.'); return; }
     setSubmitting(true);
     try { await resetPassword(token, password); navigate('/login', { replace: true, state: { passwordReset: true } }); }

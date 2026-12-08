@@ -1,5 +1,6 @@
 import { AppError } from '../lib/http.js';
 import { hashPassword, verifyPassword, createToken } from '../lib/crypto.js';
+import { assertEmailDomainExists } from '../lib/email-domain.js';
 import { requiredString, normalizeEmail, passwordValue, optionalString } from '../lib/validation.js';
 
 export function publicUser(row, tipo_usuario) {
@@ -15,7 +16,10 @@ export function publicUser(row, tipo_usuario) {
 export async function registerClient(env, input = {}) {
   const nombre = requiredString(input.nombre_completo ?? input.nombre, 'nombre_completo', 150);
   const correo = normalizeEmail(input.correo ?? input.email);
-  const password = passwordValue(input.contrasena ?? input.password);
+  await assertEmailDomainExists(correo);
+  const password = passwordValue(input.contrasena ?? input.password, { strong: true });
+  const confirmacion = input.confirmar_contrasena ?? input.confirmPassword;
+  if (confirmacion !== undefined && confirmacion !== password) throw new AppError('Las contraseñas no coinciden', 400);
   const direccion = optionalString(input.direccion, 'direccion', 255) || '';
   const telefono = optionalString(input.telefono, 'telefono', 30);
 
@@ -43,7 +47,13 @@ export async function registerClient(env, input = {}) {
 }
 
 export async function loginUser(env, input = {}) {
-  const correo = normalizeEmail(input.correo ?? input.email);
+  let correo;
+  try { correo = normalizeEmail(input.correo ?? input.email); }
+  catch (error) {
+    // Vacío sigue siendo 400; un correo mal escrito recibe el mismo mensaje genérico que unas credenciales erróneas.
+    if (/obligatorio/.test(error.message)) throw error;
+    throw new AppError('Correo o contraseña incorrectos', 401);
+  }
   const password = passwordValue(input.contrasena ?? input.password, { minLength: 1 });
   const tipo = input.tipo_usuario;
   if (tipo && !['cliente', 'administrador', 'admin'].includes(tipo)) {

@@ -1,5 +1,5 @@
 const AppError = require('./AppError');
-const { requiredString, optionalString, nonNegativeInteger, moneyToCents, centsToSql } = require('./validation');
+const { requiredString, optionalString, nonNegativeInteger, moneyToCents, discountPercentToBasisPoints, centsToSql } = require('./validation');
 
 const CATEGORIAS_ARTICULO = new Set([
   'carretera', 'urbana', 'eléctrica', 'montaña',
@@ -50,11 +50,12 @@ function validateArticle(input = {}) {
   const colores_disponibles = normalizeOptionList(input.colores_disponibles, 'colores_disponibles', 80);
   const tallas_disponibles = normalizeOptionList(input.tallas_disponibles, 'tallas_disponibles', 20);
   const precio = centsToSql(moneyToCents(input.precio, 'precio'));
+  const descuento_porcentaje = discountPercentToBasisPoints(input.descuento_porcentaje) / 100;
   const unidades_disponibles = nonNegativeInteger(input.unidades_disponibles, 'unidades_disponibles', {
     min: 0,
     max: 4_294_967_295
   });
-  return { nombre, descripcion, categoria, marca, talla, colores_disponibles, tallas_disponibles, precio, unidades_disponibles };
+  return { nombre, descripcion, categoria, marca, talla, colores_disponibles, tallas_disponibles, precio, descuento_porcentaje, unidades_disponibles };
 }
 
 module.exports = { CATEGORIAS_ARTICULO, validateArticle, normalizeOptionList };

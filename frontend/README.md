@@ -26,7 +26,7 @@ Comprueba `node -v`, ejecuta `npm install` y `npm run dev` dentro de `frontend` 
 - Catálogo de cuatro categorías de bicicletas y ocho categorías de accesorios, con búsqueda, filtros y ficha de producto.
 - Selectores de color y talla configurados por producto; el carrito conserva la elección, permite cantidades y elimina cada variante por separado.
 - El panel de administración edita las opciones separadas por comas. El campo `talla` existente se conserva y el filtro también contempla `tallas_disponibles`; el stock continúa siendo global por artículo.
-- Checkout con alternativas Nequi, PSE, Bancolombia, Visa, Mastercard, PayPal, PayPak u otro método en modo **simulado**. No pide número de tarjeta, vencimiento, CVV ni credenciales de cuentas y no integra un procesador real.
+- Checkout con formularios simulados para Nequi, PSE, Bancolombia, Visa/Mastercard de prueba y PayPal. Valida formatos ficticios sin conectarse a los proveedores, guardar datos ni cobrar dinero real; no solicita PINes ni contraseñas.
 - Registro/login, checkout, historial/detalle de pedidos y administración conectados a la API.
 
 El modo de pago solo crea una marca de demostración en el pedido: no cobra dinero ni debe tratarse como confirmación de una transacción real. Configura contraseñas administrativas solo en el servidor.

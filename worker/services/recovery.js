@@ -20,7 +20,7 @@ const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 export async function requestPasswordReset(env, input = {}, requestUrl) {
   const correo = normalizeEmail(input.correo ?? input.email);
   const cliente = await env.DB.prepare('SELECT id_cliente, nombre_completo FROM cliente WHERE correo = ? LIMIT 1').bind(correo).first();
-  if (!cliente) return { message: GENERIC_MESSAGE };
+  if (!cliente) throw new AppError('No existe una cuenta registrada con ese correo', 404);
 
   const recent = await env.DB.prepare('SELECT creado_en FROM password_reset WHERE id_cliente = ? ORDER BY creado_en DESC LIMIT 1').bind(cliente.id_cliente).first();
   if (recent && now() - recent.creado_en < MIN_SECONDS_BETWEEN_REQUESTS) return { message: GENERIC_MESSAGE };
@@ -58,7 +58,7 @@ export async function requestPasswordReset(env, input = {}, requestUrl) {
 export async function resetPassword(env, input = {}) {
   const token = typeof input.token === 'string' ? input.token.trim() : '';
   if (!/^[a-f0-9]{64}$/.test(token)) throw new AppError('El enlace no es válido o ya caducó. Solicita uno nuevo.', 400);
-  const password = passwordValue(input.contrasena ?? input.password);
+  const password = passwordValue(input.contrasena ?? input.password, { strong: true });
 
   const tokenHash = await sha256Hex(token);
   const row = await env.DB.prepare('SELECT id_reset, id_cliente FROM password_reset WHERE token_hash = ? AND usado = 0 AND expira_en > ? LIMIT 1')

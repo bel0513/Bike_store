@@ -37,8 +37,8 @@ function fakeDb(articles) {
       return [{ affectedRows: item ? 1 : 0 }];
     }
     if (/^UPDATE articulo SET nombre/.test(sql)) {
-      const item = articles.find((a) => a.id_articulo === params[9]);
-      if (item) Object.assign(item, { nombre: params[0], precio: params[7], unidades_disponibles: params[8] });
+      const item = articles.find((a) => a.id_articulo === params[10]);
+      if (item) Object.assign(item, { nombre: params[0], precio: params[7], descuento_porcentaje: params[8], unidades_disponibles: params[9] });
       return [{ affectedRows: item ? 1 : 0 }];
     }
     throw new Error(`Consulta no prevista en el test: ${sql}`);
@@ -109,11 +109,45 @@ test('Escenario 2: se puede editar precio y stock, incluso de un artículo inact
   const db = [bike({ activo: 0 })];
   fakeDb(db);
   await withServer(async (base) => {
-    const body = { nombre: 'Bici ruta', categoria: 'carretera', precio: '1600000.00', unidades_disponibles: 10 };
+    const body = { nombre: 'Bici ruta', categoria: 'carretera', precio: '1600000.00', descuento_porcentaje: 15, unidades_disponibles: 10 };
     const res = await fetch(`${base}/1`, { method: 'PUT', headers: auth(adminToken), body: JSON.stringify(body) });
     assert.equal(res.status, 200);
     assert.equal(db[0].unidades_disponibles, 10);
     assert.equal(db[0].precio, '1600000.00');
+    assert.equal(db[0].descuento_porcentaje, 15);
+  });
+});
+
+test('avisa cuando falta la migración de descuentos en la base de datos', async () => {
+  pool.execute = async (sql) => {
+    if (/FROM administrador WHERE id_admin = \?/.test(sql)) return [[{ activo: 1, revocado: 0 }]];
+    const error = new Error("Unknown column 'descuento_porcentaje' in 'field list'");
+    error.code = 'ER_BAD_FIELD_ERROR';
+    error.sqlMessage = error.message;
+    throw error;
+  };
+  await withServer(async (base) => {
+    const res = await fetch(`${base}/admin/todos`, { headers: auth(adminToken) });
+    const body = await res.json();
+    assert.equal(res.status, 503);
+    assert.match(body.message, /actualizar_bike_store\.sql/);
+  });
+});
+
+test('avisa cuando falta la tabla de imágenes del catálogo', async () => {
+  pool.execute = async (sql) => {
+    if (/FROM administrador WHERE id_admin = \?/.test(sql)) return [[{ activo: 1, revocado: 0 }]];
+    const error = new Error("Table 'bike_store.articulo_imagen' doesn't exist");
+    error.code = 'ER_NO_SUCH_TABLE';
+    error.sqlMessage = error.message;
+    throw error;
+  };
+  await withServer(async (base) => {
+    const res = await fetch(`${base}/admin/todos`, { headers: auth(adminToken) });
+    const body = await res.json();
+    assert.equal(res.status, 503);
+    assert.match(body.message, /tabla de imágenes del catálogo/);
+    assert.match(body.message, /actualizar_bike_store\.sql/);
   });
 });
 

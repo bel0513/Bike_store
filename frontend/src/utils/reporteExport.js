@@ -1,4 +1,4 @@
-import { formatCOP } from './catalog';
+import { formatCOP } from './currency.js';
 
 const MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const periodText = (f) => (f.desde || f.hasta ? `${f.desde || 'inicio'} a ${f.hasta || 'hoy'}` : 'Todo el historial');
