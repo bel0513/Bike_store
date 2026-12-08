@@ -381,6 +381,10 @@ img { display: block; max-width: 100%; }
 .admin-panel-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
 .admin-panel-heading .eyebrow { margin-bottom: 6px; }
 .admin-panel-heading h2 { margin: 0; color: var(--navy); font: 700 17px 'Manrope', sans-serif; }
+.admin-inventory-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: -4px 0 12px; }
+.admin-inventory-tools .admin-search { flex: 1 1 220px; }
+.admin-inventory-tools .admin-user-filter { flex: 1 1 100px; }
+.admin-inventory-tools .admin-user-filter select { width: 100%; }
 .admin-form label { margin: 10px 0; }
 .admin-form textarea { resize: vertical; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

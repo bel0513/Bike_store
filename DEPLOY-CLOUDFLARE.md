@@ -8,12 +8,15 @@ compilado (`frontend/dist`) y la API (`/api/*`) en el mismo dominio. La carpeta 
 En `wrangler.jsonc`, reemplaza `TU_DATABASE_ID` por el ID de tu D1 `bikestore`
 (Cloudflare → Storage & databases → D1 → bikestore).
 
-## 2. Crear las tablas en D1 (una sola vez)
+## 2. Crear o actualizar las tablas en D1
 ```bash
 npm install
 npx wrangler login
 npx wrangler d1 migrations apply bikestore --remote
 ```
+Aplica las migraciones antes de desplegar código que dependa de nuevas columnas.
+Por ejemplo, `0005_descuento_articulo.sql` agrega `articulo.descuento_porcentaje`
+sin borrar ni modificar los artículos existentes.
 
 ## 3. Configurar el build en Cloudflare
 Workers & Pages → bike-store → Settings → Build:
@@ -47,7 +50,7 @@ Descomenta el bloque `r2_buckets` en `wrangler.jsonc` y vuelve a desplegar.
 Sin R2, todo funciona salvo subir fotos propias (se usan las fotos por categoría).
 
 ## 7. Recuperar contraseña (correo)
-Aplica la migración nueva (crea la tabla `password_reset`):
+La migración `0002_password_reset.sql` crea la tabla `password_reset`:
 ```bash
 npx wrangler d1 migrations apply bikestore --remote
 ```
