@@ -58,11 +58,13 @@ test('detectImageType reconoce formatos reales y rechaza otros archivos', () => 
 test('passwordValue con strong exige mayúscula, minúscula, número y carácter especial', () => {
   const { passwordValue } = require('../src/utils/validation');
   for (const weak of ['Cor1a!', 'sinmayuscula1!', 'SINMINUSCULA1!', 'SinNumeros!!', 'SinEspecial123']) {
-    assert.throws(() => passwordValue(weak, { strong: true }), /La contraseña debe tener al menos 8 caracteres/, weak);
+    assert.throws(() => passwordValue(weak, { strong: true }), /La contraseña debe tener/, weak);
   }
   for (const passwordWithWhitespace of ['Abcdef1! ', 'Abc def1!', 'Abc\tdef1!']) {
     assert.throws(() => passwordValue(passwordWithWhitespace, { strong: true }), /no contener espacios/, passwordWithWhitespace);
   }
   assert.throws(() => passwordValue('1234567', { strong: true }), /al menos 8 caracteres/);
+  assert.equal(passwordValue(`Aa1!${'x'.repeat(26)}`, { strong: true }).length, 30);
+  assert.throws(() => passwordValue(`Aa1!${'x'.repeat(27)}`, { strong: true }), /entre 8 y 30 caracteres/);
   assert.equal(passwordValue('Segura123!', { strong: true }), 'Segura123!');
 });

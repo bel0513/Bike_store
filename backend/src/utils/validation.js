@@ -52,10 +52,10 @@ function normalizeEmail(value) {
   return email;
 }
 
-const PASSWORD_RULES_MESSAGE = 'La contraseña debe tener al menos 8 caracteres, no contener espacios y contar con una mayúscula, una minúscula, un número y un carácter especial';
+const PASSWORD_RULES_MESSAGE = 'La contraseña debe tener entre 8 y 30 caracteres, no contener espacios y contar con una mayúscula, una minúscula, un número y un carácter especial';
 
 function isStrongPassword(value) {
-  return typeof value === 'string' && value.length >= 8
+  return typeof value === 'string' && value.length >= 8 && value.length <= 30
     && !/\s/.test(value)
     && /[A-Z]/.test(value) && /[a-z]/.test(value) && /\d/.test(value) && /[^A-Za-z0-9\s]/.test(value);
 }
