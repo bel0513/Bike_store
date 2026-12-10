@@ -74,7 +74,7 @@ export async function setUsuarioEstado(env, actor, tipoRaw, idRaw, activo) {
   const id = positiveId(idRaw, 'id');
   if (typeof activo !== 'boolean') throw new AppError('activo debe ser true o false', 400);
   const person = await findPerson(env, tipo, id);
-  assertNotSelf(actor, person, 'No puedes cambiar el estado de tu propia cuenta');
+  assertNotSelf(actor, person, 'No puede modificar el estado o rol');
   const value = activo ? 1 : 0;
   // Se actualizan todas las filas de la persona para que no quede ninguna puerta de acceso abierta.
   await env.DB.batch([
@@ -89,7 +89,7 @@ export async function setUsuarioRol(env, actor, tipoRaw, idRaw, rol) {
   const id = positiveId(idRaw, 'id');
   if (!ROLES.includes(rol)) throw new AppError('rol debe ser cliente o administrador', 400);
   const person = await findPerson(env, tipo, id);
-  assertNotSelf(actor, person, 'No puedes cambiar tu propio rol');
+  assertNotSelf(actor, person, 'No puede modificar el estado o rol');
   const { client, admin } = person;
   const current = hasAdminRole(admin) ? 'administrador' : 'cliente';
   if (current === rol) throw new AppError(`La cuenta ya tiene el rol ${rol}`, 409);

@@ -1225,7 +1225,7 @@ img { display: block; max-width: 100%; }
 .admin-users-row b { overflow: hidden; color: var(--navy); text-overflow: ellipsis; white-space: nowrap; }
 .admin-users-mail { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .admin-users-row select { width: 100%; padding: 7px 8px; border: 1px solid #e3e0ec; border-radius: 6px; font-size: 11px; background: #fff; }
-.admin-users-row select:disabled, .admin-user-toggle:disabled { cursor: not-allowed; opacity: .5; }
+.admin-users-row select:disabled, .admin-users-row select[aria-disabled="true"], .admin-user-toggle:disabled, .admin-user-toggle[aria-disabled="true"] { cursor: not-allowed; opacity: .5; }
 .admin-users-row.is-inactive b, .admin-users-row.is-inactive .admin-users-mail { opacity: .6; }
 .admin-user-toggle { width: 30px; height: 30px; border-radius: 6px; color: var(--violet); background: #f5f3ff; }
 .admin-user-toggle.danger { color: var(--red); background: #fff3f5; }

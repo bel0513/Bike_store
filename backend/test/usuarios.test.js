@@ -215,8 +215,10 @@ test('un administrador no puede inactivarse ni cambiarse el rol a sí mismo', as
   await withServer(async (root) => {
     const estado = await send(`${root}/usuarios/administrador/1/estado`, 'PATCH', adminToken, { activo: false });
     assert.equal(estado.status, 409);
+    assert.equal((await estado.json()).message, 'No puede modificar el estado o rol');
     const rol = await send(`${root}/usuarios/administrador/1/rol`, 'PATCH', adminToken, { rol: 'cliente' });
     assert.equal(rol.status, 409);
+    assert.equal((await rol.json()).message, 'No puede modificar el estado o rol');
     assert.equal(db.administrador[0].activo, 1);
     assert.equal(db.administrador[0].revocado, 0);
   });

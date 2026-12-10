@@ -5,6 +5,7 @@ import { cambiarEstadoUsuario, cambiarRolUsuario, getUsuarios } from '../service
 
 const ROLES = [{ value: 'cliente', label: 'Cliente' }, { value: 'administrador', label: 'Administrador' }];
 const roleLabel = (rol) => ROLES.find((item) => item.value === rol)?.label || rol;
+const SELF_CHANGE_ERROR = 'No puede modificar el estado o rol';
 
 export default function AdminUsersPanel() {
   const { user: currentUser } = useAuth();
@@ -45,7 +46,14 @@ export default function AdminUsersPanel() {
     finally { setBusyKey(''); }
   }
 
+  function rejectSelfChange(item) {
+    if (!isSelf(item)) return false;
+    setError(SELF_CHANGE_ERROR); setNotice('');
+    return true;
+  }
+
   function changeRole(item, rol) {
+    if (rejectSelfChange(item)) return;
     if (rol === item.rol) return;
     const question = rol === 'administrador'
       ? `¿Dar permisos de administrador a ${item.nombre} (${item.correo})? Podrá gestionar artículos, pedidos y usuarios. Con su misma contraseña entrará siempre como administrador.`
@@ -55,6 +63,7 @@ export default function AdminUsersPanel() {
   }
 
   function toggleStatus(item) {
+    if (rejectSelfChange(item)) return;
     const isActive = Number(item.activo) === 1;
     const question = isActive
       ? `¿Inactivar la cuenta de ${item.nombre}? No podrá iniciar sesión, pero su historial de compras y registros se conservan.`
@@ -83,9 +92,9 @@ export default function AdminUsersPanel() {
         return <div className={`admin-users-row${active ? '' : ' is-inactive'}`} role="row" key={keyOf(item)}>
           <b role="cell">{item.nombre}{self && <small className="self-tag"> (tú)</small>}</b>
           <span role="cell" className="admin-users-mail">{item.correo}</span>
-          <span role="cell"><select value={item.rol} disabled={self || busy} onChange={(e) => changeRole(item, e.target.value)} aria-label={`Rol de ${item.nombre}`} title={self ? 'No puedes cambiar tu propio rol' : undefined}>{ROLES.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}</select></span>
+          <span role="cell"><select value={item.rol} disabled={busy} aria-disabled={self || busy} onChange={(e) => changeRole(item, e.target.value)} aria-label={`Rol de ${item.nombre}`} title={self ? SELF_CHANGE_ERROR : undefined}>{ROLES.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}</select></span>
           <span role="cell"><span className={`status-pill ${active ? 'status-activo' : 'status-inactivo'}`}>{active ? 'Activo' : 'Inactivo'}</span></span>
-          <span role="cell"><button type="button" className={`icon-button admin-user-toggle${active ? ' danger' : ''}`} disabled={self || busy} onClick={() => toggleStatus(item)} aria-label={`${active ? 'Inactivar' : 'Activar'} cuenta de ${item.nombre}`} title={self ? 'No puedes cambiar el estado de tu propia cuenta' : active ? 'Inactivar' : 'Activar'}>{active ? <UserX size={16} /> : <UserCheck size={16} />}</button></span>
+          <span role="cell"><button type="button" className={`icon-button admin-user-toggle${active ? ' danger' : ''}`} disabled={busy} aria-disabled={self || busy} onClick={() => toggleStatus(item)} aria-label={`${active ? 'Inactivar' : 'Activar'} cuenta de ${item.nombre}`} title={self ? SELF_CHANGE_ERROR : active ? 'Inactivar' : 'Activar'}>{active ? <UserX size={16} /> : <UserCheck size={16} />}</button></span>
         </div>;
       })}
     </div> : <div className="empty-small">{users.length ? 'Ningún usuario coincide con la búsqueda o los filtros.' : 'Aún no hay usuarios registrados.'}</div>}
