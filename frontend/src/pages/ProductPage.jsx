@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
-import { ArrowLeft, Check, Minus, PackageCheck, Plus, ShieldCheck, ShoppingBag, Truck } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { getArticulo } from '../services/articulos.service';
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, Bike, Check, MessageCircle, Minus, PackageCheck, Plus, ShieldCheck, ShoppingBag, Truck } from 'lucide-react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { addComentario, getArticulo, getArticulos, getComentarios } from '../services/articulos.service';
 import { categoryLabel, formatCOP, imagesForArticle, variantOptions } from '../utils/catalog';
 import { discountedPrice, hasDiscount } from '../utils/pricing';
 import ProductGallery from '../components/ProductGallery';
 import { useCart } from '../context/CartContext';
 import { availableStockForArticle, STOCK_UNAVAILABLE_MESSAGE } from '../utils/cart';
+import { useAuth } from '../hooks/useAuth';
+import ProductCard from '../components/ProductCard';
 
 const DEMO_BIKE_NAMES = new Set(['Giant Talon 2 2026', 'Specialized Allez E5', 'Trek FX 2 Disc City', 'Scott Aspect 940']);
 const SWATCHES = {
@@ -15,6 +17,17 @@ const SWATCHES = {
 
 function colorSwatch(color) {
   return SWATCHES[color.trim().toLocaleLowerCase('es')] || '#9a91b9';
+}
+
+function BikeRating({ value, onChange = null }) {
+  return <div className={`bike-rating${onChange ? ' selectable' : ''}`} aria-label={`Calificación: ${value} de 5 bicicletas`}>
+    {[1, 2, 3, 4, 5].map((rating) => {
+      const icon = <Bike size={onChange ? 24 : 18} aria-hidden="true" />;
+      return onChange
+        ? <button key={rating} type="button" className={rating <= value ? 'selected' : ''} onClick={() => onChange(rating)} aria-label={`${rating} ${rating === 1 ? 'bicicleta' : 'bicicletas'}`} aria-pressed={rating === value}>{icon}</button>
+        : <span key={rating} className={rating <= value ? 'selected' : ''}>{icon}</span>;
+    })}
+  </div>;
 }
 
 export default function ProductPage() {
@@ -27,8 +40,19 @@ export default function ProductPage() {
   const [selectedColor, setSelectedColor] = useState('');
   const [selectedSize, setSelectedSize] = useState('');
   const [quantity, setQuantity] = useState(1);
+  const [allArticles, setAllArticles] = useState([]);
+  const [comments, setComments] = useState([]);
+  const [commentText, setCommentText] = useState('');
+  const [commentRating, setCommentRating] = useState(0);
+  const [commentsLoading, setCommentsLoading] = useState(true);
+  const [commentError, setCommentError] = useState('');
+  const [commentNotice, setCommentNotice] = useState('');
+  const [submittingComment, setSubmittingComment] = useState(false);
+  const [relatedError, setRelatedError] = useState('');
   const { addItem, items } = useCart();
+  const { isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     setLoading(true); setArticle(null); setError(''); setStockError(''); setSelectedColor(''); setSelectedSize(''); setQuantity(1);
@@ -40,10 +64,36 @@ export default function ProductPage() {
     }).catch((err) => setError(err.message)).finally(() => setLoading(false));
   }, [id]);
 
+  useEffect(() => {
+    let active = true;
+    setCommentsLoading(true); setCommentError('');
+    getComentarios(id)
+      .then((data) => { if (active) setComments(data); })
+      .catch((err) => { if (active) setCommentError(err.message); })
+      .finally(() => { if (active) setCommentsLoading(false); });
+    return () => { active = false; };
+  }, [id]);
+
+  useEffect(() => {
+    let active = true;
+    setRelatedError('');
+    getArticulos()
+      .then((data) => { if (active) setAllArticles(data); })
+      .catch((err) => { if (active) setRelatedError(err.message); });
+    return () => { active = false; };
+  }, []);
+
   const remainingStock = availableStockForArticle(article, items);
   useEffect(() => {
     if (article) setQuantity((current) => Math.min(current, Math.max(1, remainingStock)));
   }, [article, remainingStock]);
+  const relatedArticles = useMemo(() => {
+    if (!article) return [];
+    const others = allArticles.filter((item) => String(item.id_articulo) !== String(article.id_articulo));
+    const sameCategory = others.filter((item) => item.categoria === article.categoria);
+    const differentCategory = others.filter((item) => item.categoria !== article.categoria);
+    return [...sameCategory, ...differentCategory].slice(0, 4);
+  }, [allArticles, article]);
 
   if (loading) return <main className="page-width loading-page">Cargando producto…</main>;
   if (error || !article) return <main className="page-width not-found"><p className="eyebrow purple">PRODUCTO</p><h1>No encontramos este artículo</h1><p>{error}</p><Link to="/bicicletas">Volver al catálogo</Link></main>;
@@ -66,6 +116,27 @@ export default function ProductPage() {
     if (quantity >= remainingStock) { setStockError(STOCK_UNAVAILABLE_MESSAGE); return; }
     setStockError('');
     setQuantity((current) => Math.min(remainingStock, current + 1));
+  }
+
+  async function submitComment(event) {
+    event.preventDefault();
+    setCommentError(''); setCommentNotice('');
+    const text = commentText.trim();
+    if (!text) { setCommentError('Escribe un comentario antes de enviarlo.'); return; }
+    if (text.length > 1000) { setCommentError('El comentario no puede superar 1000 caracteres.'); return; }
+    if (!Number.isInteger(commentRating) || commentRating < 1 || commentRating > 5) { setCommentError('Selecciona una calificación de 1 a 5 bicicletas.'); return; }
+    setSubmittingComment(true);
+    try {
+      const created = await addComentario(article.id_articulo, text, commentRating);
+      setComments((items) => [created, ...items]);
+      setCommentText('');
+      setCommentRating(0);
+      setCommentNotice('Tu comentario fue publicado.');
+    } catch (err) {
+      setCommentError(err.message);
+    } finally {
+      setSubmittingComment(false);
+    }
   }
 
   return <main className="page-width product-detail-page">
@@ -92,5 +163,34 @@ export default function ProductPage() {
         <div className="detail-check"><Check size={16} />{demoProduct ? 'Producto de demostración: confirma precio, color, talla y existencias con la tienda.' : 'El precio final y la disponibilidad se confirman al crear tu pedido.'}</div>
       </div>
     </div>
+    <section className="product-comments" aria-labelledby="comments-title">
+      <div className="section-heading product-section-heading">
+        <div><p className="eyebrow purple">COMUNIDAD</p><h2 id="comments-title">Comentarios ({comments.length})</h2><p className="section-lead">Comparte tu experiencia con este artículo.</p></div>
+      </div>
+      {commentError && <div className="notice notice-error" role="alert">{commentError}</div>}
+      {commentNotice && <div className="notice notice-success">{commentNotice}</div>}
+      {isAuthenticated && user?.tipo_usuario === 'cliente'
+        ? <form className="comment-form" onSubmit={submitComment}>
+            <fieldset className="comment-rating-field">
+              <legend>Calificación</legend>
+              <BikeRating value={commentRating} onChange={setCommentRating} />
+              <small>{commentRating ? `${commentRating} de 5 bicicletas` : 'Selecciona de 1 a 5 bicicletas'}</small>
+            </fieldset>
+            <label htmlFor="product-comment">Tu comentario</label>
+            <textarea id="product-comment" value={commentText} onChange={(event) => setCommentText(event.target.value)} maxLength="1000" rows="4" placeholder="Cuéntanos qué te parece este artículo…" />
+            <div className="comment-form-footer"><small>{commentText.length}/1000</small><button className="button button-primary" disabled={submittingComment || !commentText.trim() || commentRating < 1}><MessageCircle size={17} />{submittingComment ? 'Publicando…' : 'Publicar comentario'}</button></div>
+          </form>
+        : <div className="comment-login-callout"><MessageCircle size={20} /><p>{isAuthenticated ? 'Los comentarios están disponibles para cuentas de cliente.' : 'Inicia sesión para compartir tu comentario.'}</p>{!isAuthenticated && <Link className="button button-outline" to="/login" state={{ from: location.pathname }}>Iniciar sesión</Link>}</div>}
+      {commentsLoading ? <div className="loading-line">Cargando comentarios…</div> : comments.length
+        ? <div className="comment-list">{comments.map((comment) => <article className="comment-card" key={comment.id_comentario}><div className="comment-card-head"><b>{comment.nombre}</b><time dateTime={comment.fecha_creacion}>{new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium' }).format(new Date(comment.fecha_creacion))}</time></div><BikeRating value={Number(comment.calificacion)} /><p>{comment.comentario}</p></article>)}</div>
+        : <div className="empty-small">Aún no hay comentarios. Sé el primero en compartir tu experiencia.</div>}
+    </section>
+
+    <section className="product-recommendations" aria-labelledby="related-title">
+      <div className="section-heading product-section-heading"><div><p className="eyebrow purple">DESCUBRE MÁS</p><h2 id="related-title">Te podría interesar</h2><p className="section-lead">Otros artículos que podrían combinar con tu elección.</p></div></div>
+      {relatedError ? <div className="notice notice-error">No fue posible cargar productos relacionados: {relatedError}</div> : relatedArticles.length
+        ? <div className="product-grid">{relatedArticles.map((item, index) => <ProductCard key={item.id_articulo} article={item} index={index} />)}</div>
+        : <div className="empty-small">No hay otros artículos disponibles por ahora.</div>}
+    </section>
   </main>;
 }

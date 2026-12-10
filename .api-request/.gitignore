@@ -1,5 +1,0 @@
-# Creado por Ramcrack Request: lo que puede llevar tokens o contraseñas no se sube a git.
-# collections.json sí se puede versionar (usa {{variables}} en vez de secretos escritos a mano).
-environments.json
-cookies.json
-collections.backup.json

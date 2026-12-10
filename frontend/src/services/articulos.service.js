@@ -10,6 +10,19 @@ export async function getArticulo(id) {
   return result.data;
 }
 
+export async function getComentarios(id) {
+  const result = await api(`/articulos/${encodeURIComponent(id)}/comentarios`);
+  return result.data || [];
+}
+
+export async function addComentario(id, comentario, calificacion) {
+  const result = await api(`/articulos/${encodeURIComponent(id)}/comentarios`, {
+    method: 'POST',
+    body: JSON.stringify({ comentario, calificacion })
+  });
+  return result.data;
+}
+
 // Vistas de administrador: incluyen artículos inactivos.
 export async function getArticulosAdmin() {
   const result = await api('/articulos/admin/todos');
@@ -52,6 +65,14 @@ export async function deleteArticuloImagen(id) {
 
 export async function addArticuloImagen(id, file) {
   const result = await api(`/articulos/${encodeURIComponent(id)}/imagenes`, { method: 'POST', headers: { 'Content-Type': file.type }, body: file });
+  return result.data;
+}
+
+export async function addArticuloImagenUrl(id, url) {
+  const result = await api(`/articulos/${encodeURIComponent(id)}/imagenes/url`, {
+    method: 'POST',
+    body: JSON.stringify({ url })
+  });
   return result.data;
 }
 

@@ -131,6 +131,20 @@ async function removeArticuloImagen(value) {
 
 const MAX_IMAGES_PER_ARTICLE = 8;
 
+function normalizeImageUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) throw new AppError('La URL de la imagen es obligatoria', 400);
+  let url;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    throw new AppError('La URL de la imagen no es válida', 400);
+  }
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || value.trim().length > 2048) {
+    throw new AppError('La URL de la imagen debe usar HTTP o HTTPS y no puede incluir credenciales', 400);
+  }
+  return url.toString();
+}
+
 async function addArticuloImagen(value, buffer) {
   const id = positiveId(value, 'id_articulo');
   await getArticuloAdminById(id);
@@ -149,6 +163,16 @@ async function addArticuloImagen(value, buffer) {
     await fs.unlink(path.join(IMAGE_DIR, filename)).catch(() => {});
     throw error;
   }
+  return getArticuloAdminById(id);
+}
+
+async function addArticuloImagenUrl(value, input) {
+  const id = positiveId(value, 'id_articulo');
+  await getArticuloAdminById(id);
+  const ruta = normalizeImageUrl(input?.url);
+  const [[count]] = await pool.execute('SELECT COUNT(*) AS total, COALESCE(MAX(orden), -1) AS max_orden FROM articulo_imagen WHERE id_articulo = ?', [id]);
+  if (Number(count.total) >= MAX_IMAGES_PER_ARTICLE) throw new AppError(`Cada artículo admite máximo ${MAX_IMAGES_PER_ARTICLE} imágenes`, 400);
+  await pool.execute('INSERT INTO articulo_imagen (id_articulo, ruta, orden) VALUES (?, ?, ?)', [id, ruta, Number(count.max_orden) + 1]);
   return getArticuloAdminById(id);
 }
 
@@ -183,4 +207,4 @@ async function deleteArticulo(value) {
   }
 }
 
-module.exports = { listArticulos, getArticuloById, listArticulosAdmin, getArticuloAdminById, setArticuloEstado, createArticulo, updateArticulo, deleteArticulo, setArticuloImagen, addArticuloImagen, removeArticuloImagen, removeArticuloImagenById, validateArticle };
+module.exports = { listArticulos, getArticuloById, listArticulosAdmin, getArticuloAdminById, setArticuloEstado, createArticulo, updateArticulo, deleteArticulo, setArticuloImagen, addArticuloImagen, addArticuloImagenUrl, removeArticuloImagen, removeArticuloImagenById, validateArticle };

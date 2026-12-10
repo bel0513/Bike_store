@@ -34,6 +34,12 @@ function errorHandler(error, req, res, next) {
       message: 'Falta la tabla de imágenes del catálogo. Ejecuta sql/actualizar_bike_store.sql y vuelve a intentar.'
     });
   }
+  if (error.code === 'ER_NO_SUCH_TABLE' && /comentario_articulo/.test(error.sqlMessage || error.message)) {
+    return res.status(503).json({
+      ok: false,
+      message: 'Falta la tabla de comentarios. Ejecuta sql/comentarios_articulos.sql y vuelve a intentar.'
+    });
+  }
 
   if (process.env.NODE_ENV !== 'production') console.error(error);
   return res.status(500).json({ ok: false, message: 'Error interno del servidor' });

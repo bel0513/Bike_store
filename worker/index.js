@@ -3,6 +3,7 @@ import { AppError, json, readJson } from './lib/http.js';
 import { authenticate, requireAdmin } from './lib/crypto.js';
 import * as auth from './services/auth.js';
 import * as articulos from './services/articulos.js';
+import * as comentarios from './services/comentarios.js';
 import * as pedidos from './services/pedidos.js';
 import * as usuarios from './services/usuarios.js';
 import * as dashboard from './services/dashboard.js';
@@ -56,6 +57,9 @@ for (const prefix of ['/auth', '/api/auth']) {
 add('GET', '/api/articulos', async ({ env }) => ok(await articulos.listArticulos(env)));
 add('GET', '/api/articulos/admin/todos', async ({ env }) => ok(await articulos.listArticulosAdmin(env)), ADMIN);
 add('GET', '/api/articulos/admin/:id', async ({ env, params }) => ok(await articulos.getArticuloAdminById(env, params.id)), ADMIN);
+add('GET', '/api/articulos/:id/comentarios', async ({ env, params }) => ok(await comentarios.listComentarios(env, params.id)));
+add('POST', '/api/articulos/:id/comentarios', async ({ env, request, params, user }) =>
+  ok(await comentarios.createComentario(env, params.id, await readJson(request), user), 201), A);
 add('GET', '/api/articulos/:id', async ({ env, params }) => ok(await articulos.getArticuloById(env, params.id)));
 add('PATCH', '/api/articulos/:id/estado', async ({ env, request, params }) => {
   const body = await readJson(request);
@@ -68,6 +72,7 @@ add('PATCH', '/api/articulos/:id/estado', async ({ env, request, params }) => {
 add('POST', '/api/articulos', async ({ env, request, user }) => ok(await articulos.createArticulo(env, await readJson(request), user.id), 201), ADMIN);
 add('PUT', '/api/articulos/:id', async ({ env, request, params }) => ok(await articulos.updateArticulo(env, params.id, await readJson(request))), ADMIN);
 add('PUT', '/api/articulos/:id/imagen', async ({ env, request, params }) => ok(await articulos.setArticuloImagen(env, params.id, request)), ADMIN);
+add('POST', '/api/articulos/:id/imagenes/url', async ({ env, request, params }) => ok(await articulos.addArticuloImagenUrl(env, params.id, await readJson(request)), 201), ADMIN);
 add('POST', '/api/articulos/:id/imagenes', async ({ env, request, params }) => ok(await articulos.addArticuloImagen(env, params.id, request), 201), ADMIN);
 add('DELETE', '/api/articulos/:id/imagenes/:imageId', async ({ env, params }) => ok(await articulos.removeArticuloImagenById(env, params.id, params.imageId)), ADMIN);
 add('DELETE', '/api/articulos/:id/imagen', async ({ env, params }) => ok(await articulos.removeArticuloImagen(env, params.id)), ADMIN);
@@ -172,6 +177,9 @@ export default {
       }
       if (/FOREIGN KEY constraint failed/i.test(message)) {
         return withHeaders(json({ ok: false, message: 'La referencia indicada no existe o el registro está relacionado con otros datos' }, 409), cors);
+      }
+      if (/no such table.*comentario_articulo/i.test(message)) {
+        return withHeaders(json({ ok: false, message: 'Falta la tabla de comentarios. Ejecuta la migración 0002_comentarios_articulos.sql y vuelve a intentar.' }, 503), cors);
       }
       console.error(error);
       return withHeaders(json({ ok: false, message: 'Error interno del servidor' }, 500), cors);

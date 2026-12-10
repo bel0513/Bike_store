@@ -1,4 +1,5 @@
 const articulosService = require('../services/articulos.service');
+const comentariosService = require('../services/comentarios.service');
 
 async function list(req, res, next) {
   try {
@@ -99,6 +100,15 @@ async function addImage(req, res, next) {
   }
 }
 
+async function addImageUrl(req, res, next) {
+  try {
+    const data = await articulosService.addArticuloImagenUrl(req.params.id, req.body);
+    return res.status(201).json({ ok: true, data });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 async function removeImageById(req, res, next) {
   try {
     const data = await articulosService.removeArticuloImagenById(req.params.id, req.params.imageId);
@@ -108,4 +118,21 @@ async function removeImageById(req, res, next) {
   }
 }
 
-module.exports = { list, getById, listAdmin, getByIdAdmin, setEstado, create, update, remove, uploadImage, removeImage, addImage, removeImageById };
+async function listComments(req, res, next) {
+  try {
+    return res.json({ ok: true, data: await comentariosService.listComentarios(req.params.id) });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function createComment(req, res, next) {
+  try {
+    const data = await comentariosService.createComentario(req.params.id, req.body, req.user);
+    return res.status(201).json({ ok: true, data });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+module.exports = { list, getById, listAdmin, getByIdAdmin, setEstado, create, update, remove, uploadImage, removeImage, addImage, addImageUrl, removeImageById, listComments, createComment };

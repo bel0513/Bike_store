@@ -35,16 +35,22 @@ export function categoryLabel(category) {
   return CATEGORIES.find((item) => item.slug === category)?.label || 'Artículo';
 }
 
+export function resolveImageUrl(ruta) {
+  if (typeof ruta !== 'string') return '';
+  if (/^https?:\/\//i.test(ruta)) return ruta;
+  return `${SERVER_URL}${ruta}`;
+}
+
 export function imageForArticle(article, index = 0) {
   if (!article) return '/images/road-1.jpg';
-  if (article.imagen) return `${SERVER_URL}${article.imagen}`;
+  if (article.imagen) return resolveImageUrl(article.imagen);
   const choices = IMAGES_BY_CATEGORY[article.categoria] || IMAGES_BY_CATEGORY.urbana;
   return choices[(Number(article.id_articulo || index) + index) % choices.length];
 }
 
 export function imagesForArticle(article) {
   const uploaded = Array.isArray(article?.imagenes) ? article.imagenes.map((item) => item.ruta).filter(Boolean) : [];
-  if (uploaded.length) return uploaded.map((ruta) => `${SERVER_URL}${ruta}`);
+  if (uploaded.length) return uploaded.map(resolveImageUrl);
   return [imageForArticle(article)];
 }
 
