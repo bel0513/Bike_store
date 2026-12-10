@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { API_URL } from '../config/env';
 import { safeStorage } from '../utils/storage';
+import { hasMinimumPasswordLength, PASSWORD_MIN_LENGTH_MESSAGE } from '../utils/password';
 
 export default function LoginPage() {
   const { login, isAuthenticated, isAdmin, googleLogin } = useAuth();
@@ -14,12 +15,13 @@ export default function LoginPage() {
   const [invalid, setInvalid] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   if (isAuthenticated) return <Navigate to={location.state?.from || (isAdmin ? '/admin/articulos' : '/mi-perfil')} replace />;
-  function change(event) { const { name, value } = event.target; setForm({ ...form, [name]: value }); setInvalid((list) => list.filter((field) => field !== name)); }
+  function change(event) { const { name, value } = event.target; setForm({ ...form, [name]: value }); if (invalid.includes(name)) setError(''); setInvalid((list) => list.filter((field) => field !== name)); }
   async function submit(event) {
     event.preventDefault(); setError('');
     // Campos obligatorios: se bloquea el envío y se resaltan los que faltan.
     const missing = ['email', 'password'].filter((field) => !form[field].trim());
     if (missing.length) { setInvalid(missing); setError('Completa los campos obligatorios: ' + missing.map((field) => (field === 'email' ? 'correo electrónico' : 'contraseña')).join(' y ') + '.'); return; }
+    if (!hasMinimumPasswordLength(form.password)) { setInvalid(['password']); setError(PASSWORD_MIN_LENGTH_MESSAGE); return; }
     setInvalid([]); setSubmitting(true);
     try { const user = await login({ ...form, email: form.email.trim() }); const destination = location.state?.from || (user.tipo_usuario === 'administrador' ? '/admin/articulos' : '/mi-perfil'); navigate(destination, { replace: true }); }
     catch (err) { setError(err.message); }

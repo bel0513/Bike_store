@@ -63,5 +63,6 @@ test('passwordValue con strong exige mayúscula, minúscula, número y carácter
   for (const passwordWithWhitespace of ['Abcdef1! ', 'Abc def1!', 'Abc\tdef1!']) {
     assert.throws(() => passwordValue(passwordWithWhitespace, { strong: true }), /no contener espacios/, passwordWithWhitespace);
   }
+  assert.throws(() => passwordValue('1234567', { strong: true }), /al menos 8 caracteres/);
   assert.equal(passwordValue('Segura123!', { strong: true }), 'Segura123!');
 });

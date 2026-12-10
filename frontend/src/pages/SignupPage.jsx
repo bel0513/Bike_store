@@ -4,10 +4,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { register } from '../services/auth.service';
 import { useAuth } from '../hooks/useAuth';
 import { API_URL } from '../config/env';
+import { isStrongPassword, PASSWORD_RULES_MESSAGE } from '../utils/password';
 
 const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
-const PASSWORD_RULES = 'La contraseña debe tener al menos 8 caracteres, no contener espacios y contar con una mayúscula, una minúscula, un número y un carácter especial.';
-const strongPassword = (value) => value.length >= 8 && !/\s/.test(value) && /[A-Z]/.test(value) && /[a-z]/.test(value) && /\d/.test(value) && /[^A-Za-z0-9\s]/.test(value);
 
 function validate(form) {
   const errors = {};
@@ -15,7 +14,7 @@ function validate(form) {
   if (!form.correo.trim()) errors.correo = 'El correo electrónico es obligatorio.';
   else if (!EMAIL_FORMAT.test(form.correo.trim())) errors.correo = 'Correo electrónico inválido.';
   if (!form.contrasena) errors.contrasena = 'La contraseña es obligatoria.';
-  else if (!strongPassword(form.contrasena)) errors.contrasena = PASSWORD_RULES;
+  else if (!isStrongPassword(form.contrasena)) errors.contrasena = PASSWORD_RULES_MESSAGE;
   if (!form.confirmar_contrasena) errors.confirmar_contrasena = 'Confirma tu contraseña.';
   else if (form.contrasena !== form.confirmar_contrasena) errors.confirmar_contrasena = 'Las contraseñas no coinciden.';
   return errors;
