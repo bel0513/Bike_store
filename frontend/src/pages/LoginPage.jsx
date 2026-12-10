@@ -24,7 +24,7 @@ export default function LoginPage() {
     if (!hasMinimumPasswordLength(form.password)) { setInvalid(['password']); setError(PASSWORD_MIN_LENGTH_MESSAGE); return; }
     setInvalid([]); setSubmitting(true);
     try { const user = await login({ ...form, email: form.email.trim() }); const destination = location.state?.from || (user.tipo_usuario === 'administrador' ? '/admin/articulos' : '/mi-perfil'); navigate(destination, { replace: true }); }
-    catch (err) { setError(err.message); }
+    catch (err) { if (/al menos 8 caracteres/i.test(err.message)) setInvalid(['password']); setError(err.message); }
     finally { setSubmitting(false); }
   }
 

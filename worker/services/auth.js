@@ -54,7 +54,7 @@ export async function loginUser(env, input = {}) {
     if (/obligatorio/.test(error.message)) throw error;
     throw new AppError('Correo o contraseña incorrectos', 401);
   }
-  const password = passwordValue(input.contrasena ?? input.password, { minLength: 1 });
+  const password = passwordValue(input.contrasena ?? input.password, { minLength: 8 });
   const tipo = input.tipo_usuario;
   if (tipo && !['cliente', 'administrador', 'admin'].includes(tipo)) {
     throw new AppError('tipo_usuario debe ser cliente o administrador', 400);

@@ -126,6 +126,10 @@ test('el administrador usa y expone solo `email` para su correo', async () => {
 test('un correo mal escrito en el login devuelve el mensaje genérico (401) y uno vacío un 400', async () => {
   await assert.rejects(() => loginUser({ email: 'no-es-correo', password: 'x' }), (e) => e.status === 401 && e.message === 'Correo o contraseña incorrectos');
   await assert.rejects(() => loginUser({ email: '', password: 'x' }), (e) => e.status === 400);
+  await assert.rejects(
+    () => loginUser({ email: 'cliente@example.com', password: '1234567' }),
+    (e) => e.status === 400 && e.message === 'La contraseña debe tener al menos 8 caracteres'
+  );
 });
 
 test('registro: dominio inexistente, contraseñas distintas y contraseña débil se rechazan', async () => {
