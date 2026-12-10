@@ -6,8 +6,8 @@ import { useAuth } from '../hooks/useAuth';
 import { API_URL } from '../config/env';
 
 const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
-const PASSWORD_RULES = 'La contraseña debe tener al menos 8 caracteres, con una mayúscula, una minúscula, un número y un carácter especial.';
-const strongPassword = (value) => value.length >= 8 && /[A-Z]/.test(value) && /[a-z]/.test(value) && /\d/.test(value) && /[^A-Za-z0-9\s]/.test(value);
+const PASSWORD_RULES = 'La contraseña debe tener al menos 8 caracteres, no contener espacios y contar con una mayúscula, una minúscula, un número y un carácter especial.';
+const strongPassword = (value) => value.length >= 8 && !/\s/.test(value) && /[A-Z]/.test(value) && /[a-z]/.test(value) && /\d/.test(value) && /[^A-Za-z0-9\s]/.test(value);
 
 function validate(form) {
   const errors = {};
