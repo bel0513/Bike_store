@@ -304,7 +304,8 @@ img { display: block; max-width: 100%; }
 .cart-available { margin-top: 5px; color: var(--green); }
 .quantity-control { height: 32px; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 6px; }
 .quantity-control button { width: 29px; height: 30px; display: grid; place-items: center; border: 0; color: #777488; background: transparent; }
-.quantity-control button:disabled { opacity: .35; cursor: not-allowed; }
+.quantity-control button:disabled, .quantity-control button[aria-disabled="true"] { opacity: .35; cursor: not-allowed; }
+.stock-limit-error { margin: 8px 0 0; color: #a43b54; font-size: 11px; font-weight: 600; }
 .quantity-control span { min-width: 24px; text-align: center; font-size: 11px; }
 .cart-item-total { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .cart-item-total strong { color: var(--navy); font-size: 12px; white-space: nowrap; }

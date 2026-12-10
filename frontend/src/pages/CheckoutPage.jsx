@@ -8,6 +8,7 @@ import { getProfile } from '../services/auth.service';
 import { formatCOP } from '../utils/catalog';
 import { discountedPrice, hasDiscount } from '../utils/pricing';
 import { SHIPPING_COST } from '../utils/shipping';
+import { STOCK_UNAVAILABLE_MESSAGE } from '../utils/cart';
 
 const ADDRESS_ERROR = 'Debe ingresar una dirección de envío válida';
 
@@ -79,7 +80,7 @@ export default function CheckoutPage() {
       });
       clearCart();
       navigate(`/pedido/${order.id_pedido}/pago`, { state: { order } });
-    } catch (err) { setError(err.message); }
+    } catch (err) { setError(/existencias insuficientes|no se pudo reservar stock/i.test(err.message) ? STOCK_UNAVAILABLE_MESSAGE : err.message); }
     finally { setSubmitting(false); }
   }
 

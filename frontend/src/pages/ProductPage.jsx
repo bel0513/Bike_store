@@ -6,7 +6,7 @@ import { categoryLabel, formatCOP, imagesForArticle, variantOptions } from '../u
 import { discountedPrice, hasDiscount } from '../utils/pricing';
 import ProductGallery from '../components/ProductGallery';
 import { useCart } from '../context/CartContext';
-import { availableStockForArticle } from '../utils/cart';
+import { availableStockForArticle, STOCK_UNAVAILABLE_MESSAGE } from '../utils/cart';
 
 const DEMO_BIKE_NAMES = new Set(['Giant Talon 2 2026', 'Specialized Allez E5', 'Trek FX 2 Disc City', 'Scott Aspect 940']);
 const SWATCHES = {
@@ -22,6 +22,7 @@ export default function ProductPage() {
   const [article, setArticle] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [stockError, setStockError] = useState('');
   const [added, setAdded] = useState(false);
   const [selectedColor, setSelectedColor] = useState('');
   const [selectedSize, setSelectedSize] = useState('');
@@ -30,7 +31,7 @@ export default function ProductPage() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    setLoading(true); setArticle(null); setError(''); setSelectedColor(''); setSelectedSize(''); setQuantity(1);
+    setLoading(true); setArticle(null); setError(''); setStockError(''); setSelectedColor(''); setSelectedSize(''); setQuantity(1);
     getArticulo(id).then((product) => {
       setArticle(product);
       const options = variantOptions(product);
@@ -53,10 +54,18 @@ export default function ProductPage() {
   const optionsReady = (!colors.length || Boolean(selectedColor)) && (!sizes.length || Boolean(selectedSize));
 
   function addAndShowCart() {
-    if (!optionsReady || !available) return;
+    if (!optionsReady) return;
+    if (!available || quantity > remainingStock) { setStockError(STOCK_UNAVAILABLE_MESSAGE); return; }
+    setStockError('');
     addItem(article, { color_seleccionado: selectedColor, talla_seleccionada: selectedSize }, quantity);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 2400);
+  }
+
+  function increaseQuantity() {
+    if (quantity >= remainingStock) { setStockError(STOCK_UNAVAILABLE_MESSAGE); return; }
+    setStockError('');
+    setQuantity((current) => Math.min(remainingStock, current + 1));
   }
 
   return <main className="page-width product-detail-page">
@@ -76,7 +85,8 @@ export default function ProductPage() {
         {sizes.length > 0 && <fieldset className="variant-fieldset size-fieldset"><legend>Selecciona tu talla <b>{selectedSize}</b></legend><div className="product-size-options">{sizes.map((size) => <button key={size} type="button" className={selectedSize === size ? 'selected' : ''} onClick={() => setSelectedSize(size)} aria-pressed={selectedSize === size}>{size}</button>)}</div></fieldset>}
         {(colors.length > 0 || sizes.length > 0) && <p className="variant-inventory-note">El stock se administra por artículo y se comparte entre sus opciones de color y talla.</p>}
 
-        <div className="detail-buy-row"><div className="quantity-control detail-quantity"><button type="button" onClick={() => setQuantity((value) => Math.max(1, value - 1))} aria-label="Disminuir cantidad"><Minus size={14} /></button><span>{quantity}</span><button type="button" onClick={() => setQuantity((value) => Math.min(remainingStock, value + 1))} disabled={quantity >= remainingStock} aria-label="Aumentar cantidad"><Plus size={14} /></button></div><button className="button button-primary detail-add-button" disabled={!available || !optionsReady} onClick={addAndShowCart}><ShoppingBag size={18} />{!available ? 'Agotado' : added ? 'Añadida al carrito' : 'Agregar al carrito'}</button></div>
+        <div className="detail-buy-row"><div className="quantity-control detail-quantity"><button type="button" onClick={() => { setStockError(''); setQuantity((value) => Math.max(1, value - 1)); }} aria-label="Disminuir cantidad"><Minus size={14} /></button><span>{quantity}</span><button type="button" onClick={increaseQuantity} aria-disabled={quantity >= remainingStock} aria-label="Aumentar cantidad"><Plus size={14} /></button></div><button className="button button-primary detail-add-button" disabled={!available || !optionsReady} onClick={addAndShowCart}><ShoppingBag size={18} />{!available ? 'Agotado' : added ? 'Añadida al carrito' : 'Agregar al carrito'}</button></div>
+        {stockError && <p className="stock-limit-error" role="alert">{stockError}</p>}
         {added && <button className="detail-cart-link" onClick={() => navigate('/carrito')}>Ver mi carrito <ArrowLeft size={14} /></button>}
         <div className="detail-perks"><p><Truck size={18} /><span><b>Envíos por coordinar</b><small>La tienda confirma costo y entrega contigo</small></span></p><p><ShieldCheck size={18} /><span><b>Compra segura</b><small>El pedido no procesa pagos con tarjeta</small></span></p><p><PackageCheck size={18} /><span><b>Existencias verificadas</b><small>El stock se comprueba al confirmar el pedido</small></span></p></div>
         <div className="detail-check"><Check size={16} />{demoProduct ? 'Producto de demostración: confirma precio, color, talla y existencias con la tienda.' : 'El precio final y la disponibilidad se confirman al crear tu pedido.'}</div>

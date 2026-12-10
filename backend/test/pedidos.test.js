@@ -277,6 +277,15 @@ test('crear pedido conserva variantes, reserva stock combinado y la cancelación
     assert.equal(state.order.estado, 'pendiente');
 
     await assert.rejects(
+      pedidosService.createPedido({
+        ...requestBase,
+        items: [{ id_articulo: 1, cantidad: 2, color_seleccionado: 'Negro mate', talla_seleccionada: 'M' }]
+      }, customer),
+      (error) => error.status === 409 && error.message === 'Cantidad no disponible en stock'
+    );
+    assert.equal(state.article.unidades_disponibles, 1);
+
+    await assert.rejects(
       pedidosService.createPedido({ ...requestBase, direccion_envio: '  ', items: [{ id_articulo: 1, cantidad: 1 }] }, customer),
       (error) => error.status === 400 && error.message === 'Debe ingresar una dirección de envío válida'
     );

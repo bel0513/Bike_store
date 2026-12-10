@@ -266,7 +266,7 @@ async function createPedido(input = {}, user) {
       const article = articles.get(item.id_articulo);
       const stock = Number(article.unidades_disponibles);
       if (!Number.isSafeInteger(stock) || stock < requestedByArticle.get(item.id_articulo)) {
-        throw new AppError(`Existencias insuficientes para: ${article.nombre}`, 409);
+        throw new AppError('Cantidad no disponible en stock', 409);
       }
       const variant = validatedVariant(item, article);
       const basePriceCents = moneyToCents(article.precio, `precio del artículo ${article.nombre}`);
@@ -304,7 +304,7 @@ async function createPedido(input = {}, user) {
         'UPDATE articulo SET unidades_disponibles = unidades_disponibles - ?, fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_articulo = ? AND unidades_disponibles >= ?',
         [line.cantidad, line.id_articulo, line.cantidad]
       );
-      if (stockResult.affectedRows !== 1) throw new AppError(`No se pudo reservar stock para: ${line.nombre_producto}`, 409);
+      if (stockResult.affectedRows !== 1) throw new AppError('Cantidad no disponible en stock', 409);
     }
 
     if (simulatedMethod) {

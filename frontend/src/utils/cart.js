@@ -1,3 +1,5 @@
+export const STOCK_UNAVAILABLE_MESSAGE = 'Cantidad no disponible en stock';
+
 export function cartQuantityForArticle(items, articleId) {
   const id = Number(articleId);
   return items.reduce((total, item) => {

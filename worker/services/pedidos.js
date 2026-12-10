@@ -239,7 +239,7 @@ export async function createPedido(env, input = {}, user) {
     const article = articles.get(item.id_articulo);
     const stock = Number(article.unidades_disponibles);
     if (!Number.isSafeInteger(stock) || stock < requestedByArticle.get(item.id_articulo)) {
-      throw new AppError(`Existencias insuficientes para: ${article.nombre}`, 409);
+      throw new AppError('Cantidad no disponible en stock', 409);
     }
     const variant = validatedVariant(item, article);
     const basePriceCents = dbMoneyToCents(article.precio);
@@ -285,7 +285,7 @@ export async function createPedido(env, input = {}, user) {
     results = await env.DB.batch(statements);
   } catch (error) {
     if (/chk_articulo_stock|CHECK constraint failed/i.test(String(error?.message))) {
-      throw new AppError('Existencias insuficientes: otro pedido reservó el stock antes que el tuyo', 409);
+      throw new AppError('Cantidad no disponible en stock', 409);
     }
     throw error;
   }
