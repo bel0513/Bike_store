@@ -1,5 +1,15 @@
 export const STOCK_UNAVAILABLE_MESSAGE = 'Cantidad no disponible en stock';
 
+export function cartStorageKey(user) {
+  const clientId = Number(user?.id_cliente);
+  if (Number.isSafeInteger(clientId) && clientId > 0) return `bikego_cart:cliente:${clientId}`;
+
+  const adminId = Number(user?.id_admin);
+  if (Number.isSafeInteger(adminId) && adminId > 0) return `bikego_cart:administrador:${adminId}`;
+
+  return 'bikego_cart:guest';
+}
+
 export function cartQuantityForArticle(items, articleId) {
   const id = Number(articleId);
   return items.reduce((total, item) => {

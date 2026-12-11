@@ -1,8 +1,9 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { safeStorage } from '../utils/storage';
 import { discountedPriceCents } from '../utils/pricing';
+import { cartStorageKey } from '../utils/cart';
+import { useAuth } from '../hooks/useAuth';
 
-const STORAGE_KEY = 'bikego_cart';
 const CartContext = createContext(null);
 
 export function cartLineKey(articleId, color = '', size = '') {
@@ -20,9 +21,9 @@ function normalizeLine(item) {
   };
 }
 
-function loadCart() {
+function loadCart(storageKey) {
   try {
-    const stored = JSON.parse(safeStorage.getItem(STORAGE_KEY) || '[]');
+    const stored = JSON.parse(safeStorage.getItem(storageKey) || '[]');
     return Array.isArray(stored) ? stored.filter((item) => item && item.id_articulo).map(normalizeLine) : [];
   } catch {
     return [];
@@ -30,11 +31,17 @@ function loadCart() {
 }
 
 export function CartProvider({ children }) {
-  const [items, setItems] = useState(loadCart);
+  const { user } = useAuth();
+  const storageKey = cartStorageKey(user);
+  return <ScopedCartProvider key={storageKey} storageKey={storageKey}>{children}</ScopedCartProvider>;
+}
+
+function ScopedCartProvider({ children, storageKey }) {
+  const [items, setItems] = useState(() => loadCart(storageKey));
 
   useEffect(() => {
-    safeStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-  }, [items]);
+    safeStorage.setItem(storageKey, JSON.stringify(items));
+  }, [items, storageKey]);
 
   function addItem(article, selection = {}, quantity = 1) {
     if (typeof selection === 'number') {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
@@ -20,16 +20,101 @@ function RecommendationCard({ article, onAdd }) {
 export default function CartPage() {
   const { items, total, setQuantity, removeItem, addItem, clearCart } = useCart();
   const [stockError, setStockError] = useState('');
+  const [quantityDrafts, setQuantityDrafts] = useState({});
+  const [itemToRemove, setItemToRemove] = useState(null);
+  const cancelRemovalButton = useRef(null);
 
-  function requestQuantity(item, quantity, maxForLine) {
-    if (quantity > maxForLine) { setStockError(STOCK_UNAVAILABLE_MESSAGE); return; }
+  function clearQuantityDraft(cartKey) {
+    setQuantityDrafts((current) => {
+      if (!(cartKey in current)) return current;
+      const next = { ...current };
+      delete next[cartKey];
+      return next;
+    });
+  }
+
+  function changeItemQuantity(item, rawValue, maxForLine, maxDigits) {
+    const rawDigits = rawValue.replace(/\D/g, '');
+    const value = rawDigits.slice(0, maxDigits);
+    setQuantityDrafts((current) => ({ ...current, [item.cart_key]: value }));
+
+    if (rawDigits !== rawValue) {
+      setStockError('Ingresa solo números enteros.');
+      if (value === '0') {
+        setItemToRemove(item);
+      } else if (value && Number(value) <= maxForLine) {
+        setQuantity(item.cart_key, Number(value));
+        clearQuantityDraft(item.cart_key);
+      }
+      return;
+    }
+    if (rawDigits.length > maxDigits || Number(value) > maxForLine) {
+      setStockError(STOCK_UNAVAILABLE_MESSAGE);
+      return;
+    }
+    if (value === '0') {
+      setStockError('');
+      setItemToRemove(item);
+      return;
+    }
+    if (!value) {
+      setStockError('');
+      return;
+    }
+
     setStockError('');
-    setQuantity(item.cart_key, quantity);
+    setQuantity(item.cart_key, Number(value));
+    clearQuantityDraft(item.cart_key);
+  }
+
+  function decreaseItem(item) {
+    setStockError('');
+    clearQuantityDraft(item.cart_key);
+    if (Number(item.cantidad) <= 1) {
+      setItemToRemove(item);
+      return;
+    }
+    setQuantity(item.cart_key, Number(item.cantidad) - 1);
+  }
+
+  function increaseItem(item, maxForLine) {
+    setStockError('');
+    clearQuantityDraft(item.cart_key);
+    if (Number(item.cantidad) >= maxForLine) {
+      setStockError(STOCK_UNAVAILABLE_MESSAGE);
+      return;
+    }
+    setQuantity(item.cart_key, Number(item.cantidad) + 1);
+  }
+
+  function cancelItemRemoval() {
+    if (itemToRemove) clearQuantityDraft(itemToRemove.cart_key);
+    setStockError('');
+    setItemToRemove(null);
+  }
+
+  function confirmItemRemoval() {
+    if (!itemToRemove) return;
+    removeItem(itemToRemove.cart_key);
+    clearQuantityDraft(itemToRemove.cart_key);
+    setStockError('');
+    setItemToRemove(null);
   }
 
   function emptyCart() {
     if (window.confirm('¿Vaciar el carrito? Se quitarán todos los productos.')) { setStockError(''); clearCart(); }
   }
+
+  useEffect(() => {
+    if (!itemToRemove) return undefined;
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') cancelItemRemoval();
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    cancelRemovalButton.current?.focus();
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [itemToRemove]);
+
   const [recommendations, setRecommendations] = useState([]);
 
   useEffect(() => {
@@ -54,11 +139,17 @@ export default function CartPage() {
           {items.map((item, index) => {
             const otherQuantity = items.filter((other) => Number(other.id_articulo) === Number(item.id_articulo) && other.cart_key !== item.cart_key).reduce((sum, other) => sum + Number(other.cantidad), 0);
             const maxForLine = Math.max(0, Number(item.unidades_disponibles || 0) - otherQuantity);
+            const maxDigits = String(Math.max(1, maxForLine)).length;
+            const quantityDraft = quantityDrafts[item.cart_key];
             const remainingStock = availableStockForArticle(item, items);
             return <article className="cart-item" key={item.cart_key}>
               <Link to={`/articulo/${item.id_articulo}`} className="cart-item-image"><img src={imageForArticle(item, index)} alt={item.nombre} /></Link>
               <div className="cart-item-copy"><Link to={`/articulo/${item.id_articulo}`}><h2>{item.nombre}</h2></Link><div className="cart-variant-info">{item.color_seleccionado && <span>Color: <b>{item.color_seleccionado}</b></span>}{item.talla_seleccionada && <span>Talla: <b>{item.talla_seleccionada}</b></span>}</div><small>{formatCOP(discountedPrice(item))} por unidad{hasDiscount(item) ? ` · antes ${formatCOP(item.precio)} (-${Number(item.descuento_porcentaje)}%)` : ''}</small><span className="cart-available">{remainingStock > 0 ? `${remainingStock} unidades disponibles` : 'Agotado'}</span></div>
-              <div className="quantity-control"><button onClick={() => requestQuantity(item, item.cantidad - 1, maxForLine)} aria-label={`Disminuir cantidad de ${item.nombre}`}><Minus size={14} /></button><span>{item.cantidad}</span><button aria-disabled={item.cantidad >= maxForLine} onClick={() => requestQuantity(item, item.cantidad + 1, maxForLine)} aria-label={`Aumentar cantidad de ${item.nombre}`}><Plus size={14} /></button></div>
+              <div className="quantity-control">
+                <button type="button" onClick={() => decreaseItem(item)} aria-label={`Disminuir cantidad de ${item.nombre}`}><Minus size={14} /></button>
+                <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={maxDigits} value={quantityDraft ?? String(item.cantidad)} onChange={(event) => changeItemQuantity(item, event.target.value, maxForLine, maxDigits)} onBlur={() => { if (quantityDraft === '' || (quantityDraft !== undefined && Number(quantityDraft) > maxForLine)) clearQuantityDraft(item.cart_key); }} aria-label={`Cantidad de ${item.nombre}`} aria-invalid={quantityDraft !== undefined && (!quantityDraft || Number(quantityDraft) < 1 || Number(quantityDraft) > maxForLine)} />
+                <button type="button" disabled={item.cantidad >= maxForLine} aria-label={`Aumentar cantidad de ${item.nombre}`} onClick={() => increaseItem(item, maxForLine)}><Plus size={14} /></button>
+              </div>
               <div className="cart-item-total"><strong>{formatCOP(discountedPrice(item) * Number(item.cantidad))}</strong><button onClick={() => { setStockError(''); removeItem(item.cart_key); }} aria-label={`Quitar ${item.nombre}${item.color_seleccionado ? ` color ${item.color_seleccionado}` : ''}${item.talla_seleccionada ? ` talla ${item.talla_seleccionada}` : ''}`}><Trash2 size={16} /></button></div>
             </article>;
           })}
@@ -76,5 +167,16 @@ export default function CartPage() {
       </div>
     </section>
     {recommendationSection}
+    {itemToRemove && <div className="cart-remove-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) cancelItemRemoval(); }}>
+      <section className="cart-remove-dialog" role="dialog" aria-modal="true" aria-labelledby="cart-remove-title" aria-describedby="cart-remove-description">
+        <span className="cart-remove-icon"><Trash2 size={21} /></span>
+        <h2 id="cart-remove-title">¿Eliminar artículo del carrito?</h2>
+        <p id="cart-remove-description">¿Deseas eliminar “{itemToRemove.nombre}” de tu carrito?</p>
+        <div className="cart-remove-actions">
+          <button type="button" className="button button-outline" ref={cancelRemovalButton} onClick={cancelItemRemoval}>Conservar artículo</button>
+          <button type="button" className="button button-primary cart-remove-confirm" onClick={confirmItemRemoval}>Sí, eliminar</button>
+        </div>
+      </section>
+    </div>}
   </main>;
 }

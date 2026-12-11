@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { availableStockForArticle, cartQuantityForArticle } from '../src/utils/cart.js';
+import { availableStockForArticle, cartQuantityForArticle, cartStorageKey } from '../src/utils/cart.js';
 
 test('el inventario en carrito suma cantidades de las distintas variantes del mismo artículo', () => {
   const items = [
@@ -18,4 +18,11 @@ test('el inventario restante nunca es negativo y tolera artículos sin stock', (
 
   assert.equal(availableStockForArticle({ id_articulo: 4, unidades_disponibles: 3 }, items), 0);
   assert.equal(availableStockForArticle({ id_articulo: 5, unidades_disponibles: 0 }, items), 0);
+});
+
+test('cada cliente y visitante usa un carrito local independiente', () => {
+  assert.equal(cartStorageKey({ id_cliente: 1 }), 'bikego_cart:cliente:1');
+  assert.equal(cartStorageKey({ id_cliente: 2 }), 'bikego_cart:cliente:2');
+  assert.equal(cartStorageKey(null), 'bikego_cart:guest');
+  assert.notEqual(cartStorageKey({ id_cliente: 1 }), cartStorageKey({ id_cliente: 2 }));
 });
