@@ -14,3 +14,7 @@ test('requiere entre 8 y 30 caracteres y rechaza contraseñas con espacios', () 
 test('acepta contraseñas fuertes de 8 caracteres o más sin espacios', () => {
   assert.equal(isStrongPassword('Abc123!x'), true);
 });
+
+test('rechaza explícitamente una contraseña de 31 dígitos', () => {
+  assert.equal(isStrongPassword('1'.repeat(31)), false);
+});
