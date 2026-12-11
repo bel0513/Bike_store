@@ -39,7 +39,7 @@ export default function ProductPage() {
   const [added, setAdded] = useState(false);
   const [selectedColor, setSelectedColor] = useState('');
   const [selectedSize, setSelectedSize] = useState('');
-  const [quantity, setQuantity] = useState(1);
+  const [quantity, setQuantity] = useState('1');
   const [allArticles, setAllArticles] = useState([]);
   const [comments, setComments] = useState([]);
   const [commentText, setCommentText] = useState('');
@@ -55,7 +55,7 @@ export default function ProductPage() {
   const location = useLocation();
 
   useEffect(() => {
-    setLoading(true); setArticle(null); setError(''); setStockError(''); setSelectedColor(''); setSelectedSize(''); setQuantity(1);
+    setLoading(true); setArticle(null); setError(''); setStockError(''); setSelectedColor(''); setSelectedSize(''); setQuantity('1');
     getArticulo(id).then((product) => {
       setArticle(product);
       const options = variantOptions(product);
@@ -85,7 +85,13 @@ export default function ProductPage() {
 
   const remainingStock = availableStockForArticle(article, items);
   useEffect(() => {
-    if (article) setQuantity((current) => Math.min(current, Math.max(1, remainingStock)));
+    if (article) {
+      setQuantity((current) => {
+        const parsed = Number(current);
+        const safeQuantity = Number.isInteger(parsed) && parsed >= 1 ? parsed : 1;
+        return String(Math.min(safeQuantity, Math.max(1, remainingStock)));
+      });
+    }
   }, [article, remainingStock]);
   const relatedArticles = useMemo(() => {
     if (!article) return [];
@@ -100,22 +106,47 @@ export default function ProductPage() {
 
   const { colors, sizes } = variantOptions(article);
   const available = remainingStock > 0;
+  const requestedQuantity = Number(quantity);
+  const quantityIsValid = Number.isInteger(requestedQuantity) && requestedQuantity >= 1 && requestedQuantity <= remainingStock;
   const demoProduct = DEMO_BIKE_NAMES.has(article.nombre);
   const optionsReady = (!colors.length || Boolean(selectedColor)) && (!sizes.length || Boolean(selectedSize));
 
   function addAndShowCart() {
     if (!optionsReady) return;
-    if (!available || quantity > remainingStock) { setStockError(STOCK_UNAVAILABLE_MESSAGE); return; }
+    if (!available || requestedQuantity > remainingStock) { setStockError(STOCK_UNAVAILABLE_MESSAGE); return; }
+    if (!Number.isInteger(requestedQuantity) || requestedQuantity < 1) { setStockError('Ingresa un número entero mayor que 0.'); return; }
     setStockError('');
-    addItem(article, { color_seleccionado: selectedColor, talla_seleccionada: selectedSize }, quantity);
+    addItem(article, { color_seleccionado: selectedColor, talla_seleccionada: selectedSize }, requestedQuantity);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 2400);
   }
 
   function increaseQuantity() {
-    if (quantity >= remainingStock) { setStockError(STOCK_UNAVAILABLE_MESSAGE); return; }
+    const currentQuantity = Number(quantity) || 0;
+    if (currentQuantity >= remainingStock) { setStockError(STOCK_UNAVAILABLE_MESSAGE); return; }
     setStockError('');
-    setQuantity((current) => Math.min(remainingStock, current + 1));
+    setQuantity(String(Math.min(remainingStock, currentQuantity + 1)));
+  }
+
+  function changeQuantity(event) {
+    const value = event.target.value;
+    setQuantity(value);
+    if (!value) { setStockError(''); return; }
+
+    const requestedQuantity = Number(value);
+    if (!Number.isInteger(requestedQuantity) || requestedQuantity < 1) {
+      setStockError('Ingresa un número entero mayor que 0.');
+    } else if (requestedQuantity > remainingStock) {
+      setStockError(STOCK_UNAVAILABLE_MESSAGE);
+    } else {
+      setStockError('');
+    }
+  }
+
+  function validateQuantityOnBlur() {
+    if (!quantity) { setStockError('Ingresa un número entero mayor que 0.'); return; }
+    if (requestedQuantity > remainingStock) { setStockError(STOCK_UNAVAILABLE_MESSAGE); return; }
+    if (!Number.isInteger(requestedQuantity) || requestedQuantity < 1) setStockError('Ingresa un número entero mayor que 0.');
   }
 
   async function submitComment(event) {
@@ -156,7 +187,14 @@ export default function ProductPage() {
         {sizes.length > 0 && <fieldset className="variant-fieldset size-fieldset"><legend>Selecciona tu talla <b>{selectedSize}</b></legend><div className="product-size-options">{sizes.map((size) => <button key={size} type="button" className={selectedSize === size ? 'selected' : ''} onClick={() => setSelectedSize(size)} aria-pressed={selectedSize === size}>{size}</button>)}</div></fieldset>}
         {(colors.length > 0 || sizes.length > 0) && <p className="variant-inventory-note">El stock se administra por artículo y se comparte entre sus opciones de color y talla.</p>}
 
-        <div className="detail-buy-row"><div className="quantity-control detail-quantity"><button type="button" onClick={() => { setStockError(''); setQuantity((value) => Math.max(1, value - 1)); }} aria-label="Disminuir cantidad"><Minus size={14} /></button><span>{quantity}</span><button type="button" onClick={increaseQuantity} aria-disabled={quantity >= remainingStock} aria-label="Aumentar cantidad"><Plus size={14} /></button></div><button className="button button-primary detail-add-button" disabled={!available || !optionsReady} onClick={addAndShowCart}><ShoppingBag size={18} />{!available ? 'Agotado' : added ? 'Añadida al carrito' : 'Agregar al carrito'}</button></div>
+        <div className="detail-buy-row">
+          <div className="quantity-control detail-quantity">
+            <button type="button" onClick={() => { setStockError(''); setQuantity(String(Math.max(1, (Number(quantity) || 1) - 1))); }} aria-label="Disminuir cantidad"><Minus size={14} /></button>
+            <input type="number" min="1" max={remainingStock} step="1" value={quantity} onChange={changeQuantity} onBlur={validateQuantityOnBlur} disabled={!available} aria-label="Cantidad a agregar al carrito" aria-invalid={!quantityIsValid} />
+            <button type="button" onClick={increaseQuantity} aria-disabled={Number(quantity) >= remainingStock} aria-label="Aumentar cantidad"><Plus size={14} /></button>
+          </div>
+          <button className="button button-primary detail-add-button" disabled={!available || !optionsReady || !quantityIsValid} onClick={addAndShowCart}><ShoppingBag size={18} />{!available ? 'Agotado' : added ? 'Añadida al carrito' : 'Agregar al carrito'}</button>
+        </div>
         {stockError && <p className="stock-limit-error" role="alert">{stockError}</p>}
         {added && <button className="detail-cart-link" onClick={() => navigate('/carrito')}>Ver mi carrito <ArrowLeft size={14} /></button>}
         <div className="detail-perks"><p><Truck size={18} /><span><b>Envíos por coordinar</b><small>La tienda confirma costo y entrega contigo</small></span></p><p><ShieldCheck size={18} /><span><b>Compra segura</b><small>El pedido no procesa pagos con tarjeta</small></span></p><p><PackageCheck size={18} /><span><b>Existencias verificadas</b><small>El stock se comprueba al confirmar el pedido</small></span></p></div>
