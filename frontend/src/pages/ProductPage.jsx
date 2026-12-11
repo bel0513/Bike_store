@@ -108,6 +108,7 @@ export default function ProductPage() {
   const available = remainingStock > 0;
   const requestedQuantity = Number(quantity);
   const quantityIsValid = Number.isInteger(requestedQuantity) && requestedQuantity >= 1 && requestedQuantity <= remainingStock;
+  const maxQuantityLength = String(Math.max(1, remainingStock)).length;
   const demoProduct = DEMO_BIKE_NAMES.has(article.nombre);
   const optionsReady = (!colors.length || Boolean(selectedColor)) && (!sizes.length || Boolean(selectedSize));
 
@@ -130,10 +131,16 @@ export default function ProductPage() {
 
   function changeQuantity(event) {
     const rawValue = event.target.value;
-    const value = rawValue.replace(/\D/g, '');
-    if (value !== rawValue) {
+    const rawDigits = rawValue.replace(/\D/g, '');
+    const value = rawDigits.slice(0, maxQuantityLength).replace(/^0+(?=\d)/, '');
+    if (rawDigits !== rawValue) {
       setQuantity(value);
       setStockError('Ingresa solo números enteros.');
+      return;
+    }
+    if (rawDigits.length > maxQuantityLength) {
+      setQuantity(value);
+      setStockError(STOCK_UNAVAILABLE_MESSAGE);
       return;
     }
 
@@ -198,7 +205,7 @@ export default function ProductPage() {
         <div className="detail-buy-row">
           <div className="quantity-control detail-quantity">
             <button type="button" onClick={() => { setStockError(''); setQuantity(String(Math.max(1, (Number(quantity) || 1) - 1))); }} aria-label="Disminuir cantidad"><Minus size={14} /></button>
-            <input type="text" inputMode="numeric" pattern="[0-9]*" value={quantity} onChange={changeQuantity} onBlur={validateQuantityOnBlur} disabled={!available} aria-label="Cantidad a agregar al carrito" aria-invalid={!quantityIsValid} />
+            <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={maxQuantityLength} value={quantity} onChange={changeQuantity} onBlur={validateQuantityOnBlur} disabled={!available} aria-label="Cantidad a agregar al carrito" aria-invalid={!quantityIsValid} />
             <button type="button" onClick={increaseQuantity} aria-disabled={Number(quantity) >= remainingStock} aria-label="Aumentar cantidad"><Plus size={14} /></button>
           </div>
           <button className="button button-primary detail-add-button" disabled={!available || !optionsReady || !quantityIsValid} onClick={addAndShowCart}><ShoppingBag size={18} />{!available ? 'Agotado' : added ? 'Añadida al carrito' : 'Agregar al carrito'}</button>
