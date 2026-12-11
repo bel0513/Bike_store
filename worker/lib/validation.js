@@ -1,6 +1,7 @@
 import { AppError } from './http.js';
 
 export const MAX_MONEY_CENTS = 9_999_999_999;
+export const MAX_STOCK_UNITS = 9_999_999;
 
 export function requiredString(value, field, maxLength = 255) {
   if (typeof value !== 'string' || !value.trim()) throw new AppError(`${field} es obligatorio`, 400);
@@ -156,6 +157,6 @@ export function validateArticle(input = {}) {
   const tallas_disponibles = normalizeOptionList(input.tallas_disponibles, 'tallas_disponibles', 20);
   const precio = centsToSql(moneyToCents(input.precio, 'precio'));
   const descuento_porcentaje = discountPercentToBasisPoints(input.descuento_porcentaje) / 100;
-  const unidades_disponibles = nonNegativeInteger(input.unidades_disponibles, 'unidades_disponibles', { min: 0, max: 4_294_967_295 });
+  const unidades_disponibles = nonNegativeInteger(input.unidades_disponibles, 'unidades_disponibles', { min: 0, max: MAX_STOCK_UNITS });
   return { nombre, descripcion, categoria, marca, talla, colores_disponibles, tallas_disponibles, precio: Number(precio), descuento_porcentaje, unidades_disponibles };
 }

@@ -6,6 +6,7 @@ const CATEGORIAS_ARTICULO = new Set([
   'cascos', 'guantes', 'luces', 'candados', 'herramientas',
   'bolsos-y-alforjas', 'portabotellas-y-botellas', 'ropa-ciclista'
 ]);
+const MAX_STOCK_UNITS = 9_999_999;
 
 function normalizeOptionList(value, field, maxOptionLength) {
   const text = optionalString(value, field, 2000);
@@ -53,7 +54,7 @@ function validateArticle(input = {}) {
   const descuento_porcentaje = discountPercentToBasisPoints(input.descuento_porcentaje) / 100;
   const unidades_disponibles = nonNegativeInteger(input.unidades_disponibles, 'unidades_disponibles', {
     min: 0,
-    max: 4_294_967_295
+    max: MAX_STOCK_UNITS
   });
   return { nombre, descripcion, categoria, marca, talla, colores_disponibles, tallas_disponibles, precio, descuento_porcentaje, unidades_disponibles };
 }

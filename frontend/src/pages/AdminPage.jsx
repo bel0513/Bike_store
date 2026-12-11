@@ -9,6 +9,7 @@ import { discountedPrice } from '../utils/pricing';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_IMAGES = 8;
+const MAX_STOCK_UNITS = 9_999_999;
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const emptyForm = { nombre: '', descripcion: '', categoria: 'urbana', marca: '', talla: '', colores_disponibles: '', tallas_disponibles: '', precio: '', descuento_porcentaje: 0, unidades_disponibles: 0 };
 const parseImageUrls = (value) => value.split(/\r?\n/).map((url) => url.trim()).filter(Boolean);
@@ -98,6 +99,7 @@ export default function AdminPage() {
       : String(form.descuento_porcentaje).trim() === '' || !Number.isFinite(discountNumber) || discountNumber < 0 || discountNumber > 100 || !/^\d+(?:\.\d{1,2})?$/.test(String(form.descuento_porcentaje)) ? 'El descuento debe ser un porcentaje entre 0 y 100, con hasta dos decimales.'
       : String(form.unidades_disponibles).trim() === '' || !Number.isFinite(stockNumber) ? 'Las unidades disponibles son obligatorias.'
       : !Number.isInteger(stockNumber) || stockNumber < 0 ? 'Las unidades disponibles deben ser un número entero igual o mayor que 0.'
+      : stockNumber > MAX_STOCK_UNITS ? 'Las unidades disponibles no pueden superar 9.999.999.'
       : invalidUrl ? 'Todas las URLs deben ser válidas y usar HTTP o HTTPS.'
       : existingImages.length + imageFiles.length + urls.length > MAX_IMAGES ? `Máximo ${MAX_IMAGES} imágenes por artículo.`
       : existingImages.length + imageFiles.length + urls.length < 1 ? 'Agrega al menos una imagen del artículo.'
