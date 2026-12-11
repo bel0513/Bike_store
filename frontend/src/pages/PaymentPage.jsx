@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { AlertCircle, ArrowLeft, LockKeyhole } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
 import { getPedido, payPedidoSimulado } from '../services/pedidos.service';
 import { formatCOP } from '../utils/catalog';
 import { formatCardExpiry, formatCardNumber, validateSimulatedCard } from '../utils/simulatedCard';
 import { validateSimulatedMethod } from '../utils/simulatedMethods';
+import { getPaymentContact } from '../utils/paymentContact';
 
 const SIMULATED_PAYMENT_METHODS = [
   { value: 'nequi', label: 'Nequi', mark: 'N' },
@@ -19,6 +21,8 @@ export default function PaymentPage() {
   const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const { phone, email } = getPaymentContact(user);
   const [order, setOrder] = useState(location.state?.order || null);
   const [loading, setLoading] = useState(!location.state?.order);
   const [method, setMethod] = useState('nequi');
@@ -28,10 +32,10 @@ export default function PaymentPage() {
   const [cardErrors, setCardErrors] = useState({});
   const [card, setCard] = useState({ titular: '', numero_tarjeta: '', vencimiento: '', cvv: '' });
   const [methodDetails, setMethodDetails] = useState({
-    nequi: { celular: '', codigo_confirmacion: '' },
-    pse: { banco: '', tipo_documento: 'cc', documento: '', correo: '' },
-    bancolombia: { cuenta_o_celular: '', codigo_confirmacion: '' },
-    paypal: { correo: '' }
+    nequi: { celular: phone, codigo_confirmacion: '' },
+    pse: { banco: '', tipo_documento: 'cc', documento: '', correo: email },
+    bancolombia: { cuenta_o_celular: phone, codigo_confirmacion: '' },
+    paypal: { correo: email }
   });
 
   useEffect(() => {
@@ -100,7 +104,7 @@ export default function PaymentPage() {
         {error && <div className="notice notice-error" role="alert"><AlertCircle size={17} />{error}</div>}
         <fieldset className="simulated-payment-fieldset">
           <legend>Elige un método para la simulación</legend>
-          <p className="simulated-payment-warning"><LockKeyhole size={14} /> Es una demostración: no se conecta a bancos ni proveedores ni realiza cobros. Usa únicamente datos ficticios; no ingreses contraseñas, PINes o datos reales.</p>
+          <p className="simulated-payment-warning"><LockKeyhole size={14} /> Es una demostración: no se conecta a bancos ni realiza cobros. El celular y correo de tu perfil se usan para validar el formulario y no se guardan como datos del pago. No ingreses contraseñas, PINes ni datos reales de tarjeta.</p>
           <div className="simulated-payment-options">{SIMULATED_PAYMENT_METHODS.map((item) => <label className={method === item.value ? 'selected' : ''} data-method={item.value} key={item.value}><input type="radio" name="metodo_pago_simulado" value={item.value} checked={method === item.value} onChange={() => { setMethod(item.value); setError(''); setCardDeclined(false); setCardErrors({}); }} /><span className="payment-method-mark">{item.mark}</span><b>{item.label}</b></label>)}</div>
           {method === 'tarjeta' ? <>
             <div className={`simulated-card-fields${cardDeclined ? ' is-declined' : ''}`}>
@@ -128,13 +132,13 @@ export default function PaymentPage() {
           </> : method === 'nequi' ? <>
             <div className="simulated-method-fields">
               <label>Celular Nequi de prueba
-                <input type="text" inputMode="numeric" autoComplete="off" maxLength={10} placeholder="3001234567" value={methodDetails.nequi.celular} onChange={(event) => updateMethodDetail('celular', event.target.value.replace(/\D/g, '').slice(0, 10))} />
+                <span className="simulated-phone-input"><span className="simulated-phone-prefix" aria-hidden="true">+57</span><input type="text" inputMode="numeric" autoComplete="off" maxLength={10} placeholder="3001234567" value={methodDetails.nequi.celular} onChange={(event) => updateMethodDetail('celular', event.target.value.replace(/\D/g, '').slice(0, 10))} /></span>
               </label>
               <label>Código de confirmación de prueba
                 <input type="password" inputMode="numeric" autoComplete="off" maxLength={6} placeholder="123456" value={methodDetails.nequi.codigo_confirmacion} onChange={(event) => updateMethodDetail('codigo_confirmacion', event.target.value.replace(/\D/g, '').slice(0, 6))} />
               </label>
             </div>
-            <small className="simulated-payment-hint">Usa un celular ficticio de 10 dígitos que empiece por 3 y el código de prueba 123456.</small>
+            <small className="simulated-payment-hint">Ingresa un celular colombiano de 10 dígitos; el prefijo +57 aparece a la izquierda. Usa el código de prueba 123456.</small>
           </> : method === 'pse' ? <>
             <div className="simulated-method-fields">
               <label>Banco
@@ -166,14 +170,14 @@ export default function PaymentPage() {
             <small className="simulated-payment-hint">Se validan el banco y el formato de los datos ficticios. Nunca ingreses claves bancarias.</small>
           </> : method === 'bancolombia' ? <>
             <div className="simulated-method-fields">
-              <label>Número de cuenta o celular ficticio
-                <input type="text" inputMode="numeric" autoComplete="off" maxLength={20} placeholder="3001234567" value={methodDetails.bancolombia.cuenta_o_celular} onChange={(event) => updateMethodDetail('cuenta_o_celular', event.target.value.replace(/\D/g, '').slice(0, 20))} />
+              <label>Número de cuenta o celular (+57)
+                <span className="simulated-phone-input"><span className="simulated-phone-prefix" aria-hidden="true">+57</span><input type="text" inputMode="numeric" autoComplete="off" maxLength={20} placeholder="3001234567" value={methodDetails.bancolombia.cuenta_o_celular} onChange={(event) => updateMethodDetail('cuenta_o_celular', event.target.value.replace(/\D/g, '').slice(0, 20))} /></span>
               </label>
               <label>Código de confirmación de prueba
                 <input type="password" inputMode="numeric" autoComplete="off" maxLength={6} placeholder="123456" value={methodDetails.bancolombia.codigo_confirmacion} onChange={(event) => updateMethodDetail('codigo_confirmacion', event.target.value.replace(/\D/g, '').slice(0, 6))} />
               </label>
             </div>
-            <small className="simulated-payment-hint">Usa un celular ficticio colombiano o una cuenta de 6 a 20 dígitos y el código 123456. No se solicita PIN.</small>
+            <small className="simulated-payment-hint">Para un celular, el prefijo +57 se muestra a la izquierda; si ingresas una cuenta, ignóralo. Usa el código de prueba 123456. No se solicita PIN.</small>
           </> : <>
             <div className="simulated-method-fields">
               <label className="simulated-method-field-wide">Correo de PayPal de prueba

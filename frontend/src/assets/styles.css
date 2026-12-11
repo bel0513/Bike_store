@@ -1038,6 +1038,11 @@ img { display: block; max-width: 100%; }
 .simulated-card-row label { min-width: 0; }
 .simulated-method-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; margin-top: 11px; }
 .simulated-method-fields label { min-width: 0; }
+.simulated-phone-input { display: flex; align-items: center; min-width: 0; border: 1px solid #e5e2ed; border-radius: 7px; background: #fff; }
+.simulated-phone-input:focus-within { border-color: #a99ae9; box-shadow: 0 0 0 3px rgba(103,68,232,.08); }
+.simulated-phone-prefix { padding-left: 11px; color: var(--muted); font-size: 11px; font-weight: 600; }
+.simulated-phone-input input { min-width: 0; flex: 1; border: 0; background: transparent; }
+.simulated-phone-input input:focus { border: 0; box-shadow: none; }
 .simulated-method-fields .simulated-method-field-wide { grid-column: 1 / -1; }
 .simulated-method-fields input, .simulated-method-fields select { min-width: 0; }
 .checkout-payment-note { color: #736c86; }
