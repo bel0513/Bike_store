@@ -132,7 +132,7 @@ export default function ProductPage() {
   function changeQuantity(event) {
     const rawValue = event.target.value;
     const rawDigits = rawValue.replace(/\D/g, '');
-    const value = rawDigits.slice(0, maxQuantityLength).replace(/^0+(?=\d)/, '');
+    const value = rawDigits.slice(0, maxQuantityLength);
     if (rawDigits !== rawValue) {
       setQuantity(value);
       setStockError('Ingresa solo números enteros.');
@@ -158,9 +158,12 @@ export default function ProductPage() {
   }
 
   function validateQuantityOnBlur() {
-    if (!quantity) { setStockError('Ingresa un número entero mayor que 0.'); return; }
-    if (requestedQuantity > remainingStock) { setStockError(STOCK_UNAVAILABLE_MESSAGE); return; }
-    if (!Number.isInteger(requestedQuantity) || requestedQuantity < 1) { setStockError('Ingresa un número entero mayor que 0.'); return; }
+    const normalizedQuantity = quantity.replace(/^0+(?=\d)/, '');
+    if (normalizedQuantity !== quantity) setQuantity(normalizedQuantity);
+    if (!normalizedQuantity) { setStockError('Ingresa un número entero mayor que 0.'); return; }
+    const parsedQuantity = Number(normalizedQuantity);
+    if (parsedQuantity > remainingStock) { setStockError(STOCK_UNAVAILABLE_MESSAGE); return; }
+    if (!Number.isInteger(parsedQuantity) || parsedQuantity < 1) { setStockError('Ingresa un número entero mayor que 0.'); return; }
     setStockError('');
   }
 
