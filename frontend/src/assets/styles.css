@@ -485,6 +485,11 @@ img { display: block; max-width: 100%; }
 .input-icon { min-height: 42px; position: relative; display: flex; align-items: center; color: #9994a7; }
 .input-icon svg { position: absolute; left: 11px; pointer-events: none; }
 .input-icon input { width: 100%; min-height: 42px; padding: 0 10px 0 37px; outline: 0; border: 1px solid #e5e2ed; border-radius: 7px; background: #fff; color: var(--ink); font-size: 11px; }
+.input-icon input.password-input { padding-right: 42px; }
+.password-toggle { position: absolute; z-index: 1; right: 7px; display: grid; width: 28px; height: 28px; place-items: center; padding: 0; border: 0; border-radius: 5px; background: transparent; color: #817c91; cursor: pointer; }
+.input-icon .password-toggle svg { position: static; left: auto; pointer-events: none; }
+.password-toggle:hover { color: var(--violet); }
+.password-toggle:focus-visible { outline: 2px solid var(--violet); outline-offset: 1px; }
 .input-icon input[aria-invalid="true"] { border-color: #d9788f; box-shadow: 0 0 0 3px rgba(217, 120, 143, .14); }
 .field-error { display: block; margin-top: 5px; color: #a43b54; font-size: 11px; font-weight: 600; }
 .field-hint { display: block; margin-top: 5px; color: #8a8598; font-size: 10.5px; }

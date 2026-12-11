@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertCircle, ArrowRight, LockKeyhole, Mail, ShieldCheck, Globe } from 'lucide-react';
+import { AlertCircle, ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, Globe } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { API_URL } from '../config/env';
@@ -14,6 +14,7 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [invalid, setInvalid] = useState([]);
   const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   if (isAuthenticated) return <Navigate to={location.state?.from || (isAdmin ? '/admin/articulos' : '/mi-perfil')} replace />;
   function change(event) { const { name, value } = event.target; setForm({ ...form, [name]: value }); if (invalid.includes(name)) setError(''); setInvalid((list) => list.filter((field) => field !== name)); }
   async function submit(event) {
@@ -43,5 +44,5 @@ export default function LoginPage() {
 
             <div className="auth-divider"><span>o inicia sesión con tu correo</span></div>
 
-            <form onSubmit={submit} className="auth-form" noValidate><label>Correo electrónico<span className="input-icon"><Mail size={17} /><input name="email" type="email" value={form.email} onChange={change} placeholder="tu@correo.com" autoComplete="username" aria-invalid={invalid.includes('email')} aria-required="true" /></span></label><label>Contraseña<span className="input-icon"><LockKeyhole size={17} /><input name="password" type="password" value={form.password} onChange={change} placeholder="Tu contraseña" autoComplete="current-password" aria-invalid={invalid.includes('password')} aria-required="true" /></span></label><button className="button button-primary button-wide" disabled={submitting}>{submitting ? 'Ingresando…' : 'Ingresar'} <ArrowRight size={17} /></button></form><p className="auth-switch"><Link to="/olvide-contrasena">¿Olvidaste tu contraseña?</Link></p><p className="auth-switch">¿Aún no tienes cuenta? <Link to="/registro">Crear cuenta</Link></p><small className="auth-legal">La contraseña se envía únicamente a la API del servidor para autenticarte.</small></div></section></div></main>;
+            <form onSubmit={submit} className="auth-form" noValidate><label>Correo electrónico<span className="input-icon"><Mail size={17} /><input name="email" type="email" value={form.email} onChange={change} placeholder="tu@correo.com" autoComplete="username" aria-invalid={invalid.includes('email')} aria-required="true" /></span></label><label>Contraseña<span className="input-icon"><LockKeyhole size={17} /><input className="password-input" name="password" type={showPassword ? 'text' : 'password'} value={form.password} onChange={change} placeholder="Tu contraseña" autoComplete="current-password" aria-invalid={invalid.includes('password')} aria-required="true" /><button type="button" className="password-toggle" aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></span></label><button className="button button-primary button-wide" disabled={submitting}>{submitting ? 'Ingresando…' : 'Ingresar'} <ArrowRight size={17} /></button></form><p className="auth-switch"><Link to="/olvide-contrasena">¿Olvidaste tu contraseña?</Link></p><p className="auth-switch">¿Aún no tienes cuenta? <Link to="/registro">Crear cuenta</Link></p><small className="auth-legal">La contraseña se envía únicamente a la API del servidor para autenticarte.</small></div></section></div></main>;
 }
