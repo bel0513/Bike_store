@@ -863,8 +863,6 @@ img { display: block; max-width: 100%; }
 .detail-quantity button { width: 32px; height: 40px; }
 .detail-quantity input { width: 48px; min-width: 0; height: 38px; padding: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font-size: 11px; text-align: center; }
 .detail-quantity input:focus-visible { outline: 2px solid rgba(103,68,232,.4); outline-offset: -2px; border-radius: 4px; }
-.detail-quantity input::-webkit-inner-spin-button, .detail-quantity input::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; }
-.detail-quantity input { -moz-appearance: textfield; }
 .detail-add-button { min-height: 42px; padding-inline: 12px; font-size: 11px; }
 .detail-perks { margin-top: 15px; padding-top: 10px; }
 .detail-perks p { margin: 8px 0; }
