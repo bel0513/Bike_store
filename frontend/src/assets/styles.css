@@ -340,6 +340,8 @@ img { display: block; max-width: 100%; }
 .checkout-form-heading h2 { margin: 0 0 4px; color: var(--navy); font: 700 17px 'Manrope', sans-serif; }
 .checkout-form-heading p { margin: 0; color: var(--muted); font-size: 10px; }
 .checkout-form label, .admin-form label, .payment-form label { display: grid; gap: 7px; margin: 13px 0; color: #57536a; font-size: 11px; font-weight: 700; }
+.checkout-location-field { margin: 13px 0; }
+.checkout-location-field > label { margin: 0; }
 .checkout-form input, .checkout-form select, .admin-form input, .admin-form select, .admin-form textarea, .payment-form input, .payment-form select { width: 100%; min-height: 42px; padding: 10px 11px; border: 1px solid #e5e2ed; border-radius: 7px; outline: 0; color: var(--ink); background: #fff; font-size: 11px; }
 .checkout-form input:focus, .checkout-form select:focus, .admin-form input:focus, .admin-form select:focus, .admin-form textarea:focus, .payment-form input:focus, .payment-form select:focus { border-color: #a99ae9; box-shadow: 0 0 0 3px rgba(103,68,232,.08); }
 .checkout-contact { margin: 16px 0 18px; color: var(--muted); font-size: 10px; }

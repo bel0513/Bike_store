@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useCart } from '../context/CartContext';
 import { createPedido } from '../services/pedidos.service';
 import { getProfile } from '../services/auth.service';
+import { getDepartamentos, getMunicipios } from '../services/ubicaciones.service';
 import { formatCOP } from '../utils/catalog';
 import { discountedPrice, hasDiscount } from '../utils/pricing';
 import { SHIPPING_COST } from '../utils/shipping';
@@ -22,6 +23,45 @@ export default function CheckoutPage() {
   const [invalid, setInvalid] = useState([]);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [departamentos, setDepartamentos] = useState([]);
+  const [municipios, setMunicipios] = useState([]);
+  const [departamentoId, setDepartamentoId] = useState('');
+  const [departamentosLoading, setDepartamentosLoading] = useState(true);
+  const [municipiosLoading, setMunicipiosLoading] = useState(false);
+  const [departamentosError, setDepartamentosError] = useState('');
+  const [municipiosError, setMunicipiosError] = useState('');
+  const [departamentosRetry, setDepartamentosRetry] = useState(0);
+  const [municipiosRetry, setMunicipiosRetry] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setDepartamentosLoading(true);
+    setDepartamentosError('');
+    getDepartamentos()
+      .then((locations) => { if (active) setDepartamentos(locations); })
+      .catch(() => { if (active) setDepartamentosError('No se pudieron cargar los departamentos. Verifica tu conexión e inténtalo de nuevo.'); })
+      .finally(() => { if (active) setDepartamentosLoading(false); });
+    return () => { active = false; };
+  }, [departamentosRetry]);
+
+  useEffect(() => {
+    if (!departamentoId) {
+      setMunicipios([]);
+      setMunicipiosError('');
+      setMunicipiosLoading(false);
+      return undefined;
+    }
+
+    let active = true;
+    setMunicipios([]);
+    setMunicipiosLoading(true);
+    setMunicipiosError('');
+    getMunicipios(departamentoId)
+      .then((locations) => { if (active) setMunicipios(locations); })
+      .catch(() => { if (active) setMunicipiosError('No se pudieron cargar los municipios. Verifica tu conexión e inténtalo de nuevo.'); })
+      .finally(() => { if (active) setMunicipiosLoading(false); });
+    return () => { active = false; };
+  }, [departamentoId, municipiosRetry]);
 
   // Trae la dirección y el teléfono guardados en el perfil para ofrecerlos como opción.
   useEffect(() => {
@@ -44,6 +84,25 @@ export default function CheckoutPage() {
     const { name, value } = event.target;
     setForm((current) => ({ ...current, [name]: value }));
     setInvalid((current) => current.filter((field) => field !== name));
+    setError('');
+  }
+
+  function changeDepartamento(event) {
+    const selectedId = event.target.value;
+    const selectedDepartment = departamentos.find((department) => String(department.id) === selectedId);
+    setDepartamentoId(selectedId);
+    setForm((current) => ({
+      ...current,
+      departamento_envio: selectedDepartment?.name || '',
+      ciudad_envio: ''
+    }));
+    setInvalid((current) => current.filter((field) => !['departamento_envio', 'ciudad_envio'].includes(field)));
+    setError('');
+  }
+
+  function changeMunicipio(event) {
+    setForm((current) => ({ ...current, ciudad_envio: event.target.value }));
+    setInvalid((current) => current.filter((field) => field !== 'ciudad_envio'));
     setError('');
   }
 
@@ -105,12 +164,24 @@ export default function CheckoutPage() {
           </div>
         )}
 
-        <label>Departamento
-          <input name="departamento_envio" autoComplete="address-level1" value={form.departamento_envio} onChange={change} placeholder="Ej. Valle del Cauca" maxLength="100" aria-invalid={invalid.includes('departamento_envio')} />
-        </label>
-        <label>Ciudad o municipio
-          <input name="ciudad_envio" autoComplete="address-level2" value={form.ciudad_envio} onChange={change} placeholder="Ej. Palmira" maxLength="100" aria-invalid={invalid.includes('ciudad_envio')} />
-        </label>
+        <div className="checkout-location-field">
+          <label>Departamento
+            <select name="departamento_envio" autoComplete="address-level1" value={departamentoId} onChange={changeDepartamento} disabled={departamentosLoading || Boolean(departamentosError)} aria-invalid={invalid.includes('departamento_envio')}>
+              <option value="">{departamentosLoading ? 'Cargando departamentos…' : 'Selecciona un departamento'}</option>
+              {departamentos.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+            </select>
+          </label>
+          {departamentosError && <><small className="field-error" role="alert">{departamentosError}</small><button className="button button-outline" type="button" onClick={() => setDepartamentosRetry((count) => count + 1)}>Reintentar</button></>}
+        </div>
+        <div className="checkout-location-field">
+          <label>Ciudad o municipio
+            <select name="ciudad_envio" autoComplete="address-level2" value={form.ciudad_envio} onChange={changeMunicipio} disabled={!departamentoId || municipiosLoading || Boolean(municipiosError)} aria-invalid={invalid.includes('ciudad_envio')}>
+              <option value="">{municipiosLoading ? 'Cargando municipios…' : departamentoId ? 'Selecciona una ciudad o municipio' : 'Primero selecciona un departamento'}</option>
+              {municipios.map((municipality) => <option key={municipality.id} value={municipality.name}>{municipality.name}</option>)}
+            </select>
+          </label>
+          {municipiosError && <><small className="field-error" role="alert">{municipiosError}</small><button className="button button-outline" type="button" onClick={() => setMunicipiosRetry((count) => count + 1)}>Reintentar</button></>}
+        </div>
         {mode === 'new' && (
           <label>Dirección y detalles
             <input name="direccion_envio" autoComplete="street-address" value={form.direccion_envio} onChange={change} placeholder="Calle, número, barrio, apartamento o referencias" maxLength="255" aria-invalid={invalid.includes('direccion_envio')} />
