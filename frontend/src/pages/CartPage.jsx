@@ -33,6 +33,12 @@ export default function CartPage() {
     });
   }
 
+  function requestItemRemoval(item) {
+    clearQuantityDraft(item.cart_key);
+    setStockError('');
+    setItemToRemove(item);
+  }
+
   function changeItemQuantity(item, rawValue, maxForLine, maxDigits) {
     const rawDigits = rawValue.replace(/\D/g, '');
     const value = rawDigits.slice(0, maxDigits);
@@ -41,7 +47,7 @@ export default function CartPage() {
     if (rawDigits !== rawValue) {
       setStockError('Ingresa solo números enteros.');
       if (value === '0') {
-        setItemToRemove(item);
+        requestItemRemoval(item);
       } else if (value && Number(value) <= maxForLine) {
         setQuantity(item.cart_key, Number(value));
         clearQuantityDraft(item.cart_key);
@@ -53,8 +59,7 @@ export default function CartPage() {
       return;
     }
     if (value === '0') {
-      setStockError('');
-      setItemToRemove(item);
+      requestItemRemoval(item);
       return;
     }
     if (!value) {
@@ -71,7 +76,7 @@ export default function CartPage() {
     setStockError('');
     clearQuantityDraft(item.cart_key);
     if (Number(item.cantidad) <= 1) {
-      setItemToRemove(item);
+      requestItemRemoval(item);
       return;
     }
     setQuantity(item.cart_key, Number(item.cantidad) - 1);
@@ -150,7 +155,7 @@ export default function CartPage() {
                 <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={maxDigits} value={quantityDraft ?? String(item.cantidad)} onChange={(event) => changeItemQuantity(item, event.target.value, maxForLine, maxDigits)} onBlur={() => { if (quantityDraft === '' || (quantityDraft !== undefined && Number(quantityDraft) > maxForLine)) clearQuantityDraft(item.cart_key); }} aria-label={`Cantidad de ${item.nombre}`} aria-invalid={quantityDraft !== undefined && (!quantityDraft || Number(quantityDraft) < 1 || Number(quantityDraft) > maxForLine)} />
                 <button type="button" disabled={item.cantidad >= maxForLine} aria-label={`Aumentar cantidad de ${item.nombre}`} onClick={() => increaseItem(item, maxForLine)}><Plus size={14} /></button>
               </div>
-              <div className="cart-item-total"><strong>{formatCOP(discountedPrice(item) * Number(item.cantidad))}</strong><button onClick={() => { setStockError(''); removeItem(item.cart_key); }} aria-label={`Quitar ${item.nombre}${item.color_seleccionado ? ` color ${item.color_seleccionado}` : ''}${item.talla_seleccionada ? ` talla ${item.talla_seleccionada}` : ''}`}><Trash2 size={16} /></button></div>
+              <div className="cart-item-total"><strong>{formatCOP(discountedPrice(item) * Number(item.cantidad))}</strong><button type="button" onClick={() => requestItemRemoval(item)} aria-label={`Quitar ${item.nombre}${item.color_seleccionado ? ` color ${item.color_seleccionado}` : ''}${item.talla_seleccionada ? ` talla ${item.talla_seleccionada}` : ''}`}><Trash2 size={16} /></button></div>
             </article>;
           })}
           <div className="cart-footer-actions"><Link className="continue-shopping" to="/bicicletas">← Seguir comprando</Link><button type="button" className="clear-cart" onClick={emptyCart}><Trash2 size={14} /> Vaciar carrito</button></div>
