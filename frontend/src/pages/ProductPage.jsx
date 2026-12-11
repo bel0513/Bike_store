@@ -216,7 +216,7 @@ export default function ProductPage() {
         {stockError && <p className="stock-limit-error" role="alert">{stockError}</p>}
         {added && <button className="detail-cart-link" onClick={() => navigate('/carrito')}>Ver mi carrito <ArrowLeft size={14} /></button>}
         <div className="detail-perks"><p><Truck size={18} /><span><b>Envíos por coordinar</b><small>La tienda confirma costo y entrega contigo</small></span></p><p><ShieldCheck size={18} /><span><b>Compra segura</b><small>El pedido no procesa pagos con tarjeta</small></span></p><p><PackageCheck size={18} /><span><b>Existencias verificadas</b><small>El stock se comprueba al confirmar el pedido</small></span></p></div>
-        <div className="detail-check"><Check size={16} />{demoProduct ? 'Producto de demostración: confirma precio, color, talla y existencias con la tienda.' : 'El precio final y la disponibilidad se confirman al crear tu pedido.'}</div>
+        <div className="detail-check"><Check size={16} />{demoProduct ? 'Producto de demostración: confirma precio, color, talla y existencias con la tienda.' : 'El precio y la disponibilidad se validan al crear el pedido; las existencias se descuentan al aprobar el pago.'}</div>
       </div>
     </div>
     <section className="product-comments" aria-labelledby="comments-title">

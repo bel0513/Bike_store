@@ -115,12 +115,26 @@ add('GET', '/api/dashboard/reporte', async ({ env, url }) => ok(await dashboard.
 add('GET', '/uploads/articulos/:file', ({ env, params }) => articulos.serveImage(env, params.file));
 
 // --- Pedidos
-add('GET', '/api/pedidos', async ({ env, user }) => ok(await pedidos.listPedidos(env, user)), A);
-add('GET', '/api/pedidos/:id', async ({ env, params, user }) => ok(await pedidos.getPedido(env, params.id, user)), A);
-add('POST', '/api/pedidos', async ({ env, request, user }) => ok(await pedidos.createPedido(env, await readJson(request), user), 201), A);
-add('PATCH', '/api/pedidos/:id/cancelar', async ({ env, params, user }) => ok(await pedidos.cancelPedido(env, params.id, user)), A);
-add('POST', '/api/pedidos/:id/pago-simulado', async ({ env, request, params, user }) => ok(await pedidos.pagarPedidoSimulado(env, params.id, await readJson(request), user)), A);
-add('POST', '/api/pedidos/:id/pagos', async ({ env, request, params }) => ok(await pedidos.confirmarPago(env, params.id, await readJson(request)), 201), ADMIN);
+const listOrders = async ({ env, user }) => ok(await pedidos.listPedidos(env, user));
+const getOrder = async ({ env, params, user }) => ok(await pedidos.getPedido(env, params.id, user));
+const createOrder = async ({ env, request, user }) => ok(await pedidos.createPedido(env, await readJson(request), user), 201);
+const cancelOrder = async ({ env, params, user }) => ok(await pedidos.cancelPedido(env, params.id, user));
+const simulateOrderPayment = async ({ env, request, params, user }) =>
+  ok(await pedidos.pagarPedidoSimulado(env, params.id, await readJson(request), user));
+const confirmOrderPayment = async ({ env, request, params }) =>
+  ok(await pedidos.confirmarPago(env, params.id, await readJson(request)), 201);
+
+for (const prefix of ['/api/pedidos', '/api/orders']) {
+  add('GET', prefix, listOrders, A);
+  add('GET', `${prefix}/:id`, getOrder, A);
+  add('POST', prefix, createOrder, A);
+}
+add('PATCH', '/api/pedidos/:id/cancelar', cancelOrder, A);
+add('POST', '/api/pedidos/:id/pago-simulado', simulateOrderPayment, A);
+add('POST', '/api/pedidos/:id/pagos', confirmOrderPayment, ADMIN);
+add('PATCH', '/api/orders/:id/cancel', cancelOrder, A);
+add('POST', '/api/orders/:id/simulated-payment', simulateOrderPayment, A);
+add('POST', '/api/orders/:id/payments', confirmOrderPayment, ADMIN);
 
 function corsHeaders(request, env) {
   const origin = request.headers.get('Origin');

@@ -138,8 +138,8 @@ export default function CheckoutPage() {
         }))
       });
       clearCart();
-      navigate(`/pedido/${order.id_pedido}/pago`, { state: { order } });
-    } catch (err) { setError(/existencias insuficientes|no se pudo reservar stock/i.test(err.message) ? STOCK_UNAVAILABLE_MESSAGE : err.message); }
+      navigate(`/pago/${order.id_pedido}`, { state: { order } });
+    } catch (err) { setError(/existencias insuficientes|cantidad no disponible en stock|no se pudo reservar stock/i.test(err.message) ? STOCK_UNAVAILABLE_MESSAGE : err.message); }
     finally { setSubmitting(false); }
   }
 
@@ -193,7 +193,7 @@ export default function CheckoutPage() {
 
         <div className="checkout-contact">Pedido a nombre de <b>{user?.nombre_completo || user?.nombre}</b></div>
         <button className="button button-primary button-wide" type="submit" disabled={submitting}>{submitting ? 'Creando pedido…' : 'Confirmar y continuar al pago'} <ArrowRight size={17} /></button>
-        <p className="checkout-payment-note">Tu pedido se crea como pendiente de pago y reservamos las existencias. En el siguiente paso eliges cómo pagar (pago de demostración, sin cobros reales).</p>
+        <p className="checkout-payment-note">Tu pedido queda pendiente de pago. El inventario se descuenta solo cuando el pago se aprueba y puede cambiar mientras tanto. El siguiente paso es una simulación sin cobros reales.</p>
       </form>
 
       <aside className="cart-summary checkout-summary">
@@ -202,7 +202,7 @@ export default function CheckoutPage() {
         <div><span>Subtotal</span><b>{formatCOP(total)}</b></div>
         <div><span>Envío</span><b>{formatCOP(SHIPPING_COST)}</b></div>
         <div className="summary-total"><span>Total a pagar</span><b>{formatCOP(grandTotal)}</b></div>
-        <p>El servidor valida precio y existencias al confirmar.</p>
+        <p>El servidor valida el precio al crear el pedido y revisa las existencias al aprobar el pago.</p>
         <div className="checkout-simulation-tag">DEMO · SIN COBROS REALES</div>
       </aside>
     </div>

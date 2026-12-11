@@ -69,7 +69,7 @@ function simulatedCardMethod(card = {}) {
     throw new AppError('El CVV debe tener 3 dígitos', 400);
   }
   if (testCard.outcome === 'rejected') {
-    throw new AppError('Transacción rechazada. Por favor intente con otro método de pago', 402);
+    throw new AppError('La simulación de pago fue rechazada. Intente nuevamente', 402);
   }
   return `${testCard.brand} (simulado)`;
 }
@@ -108,6 +108,41 @@ function simulatedPaymentMethod(methodKey, input = {}) {
   }
 
   return METODOS_PAGO_SIMULADO.get(methodKey);
+}
+
+function stockDebitStatements(env, id_pedido) {
+  return [
+    // El marcador 2 autoriza el débito en este batch; -1 fuerza rollback si falta stock.
+    env.DB.prepare(
+      `UPDATE pedido
+          SET stock_descontado = CASE WHEN NOT EXISTS (
+            SELECT 1
+              FROM detalle_pedido d
+              JOIN articulo a ON a.id_articulo = d.id_articulo
+             WHERE d.id_pedido = ?
+             GROUP BY d.id_articulo, a.unidades_disponibles
+            HAVING a.unidades_disponibles < SUM(d.cantidad)
+          ) THEN 2 ELSE -1 END
+        WHERE id_pedido = ? AND estado = 'pendiente' AND stock_descontado = 0`
+    ).bind(id_pedido, id_pedido),
+    env.DB.prepare(
+      `UPDATE articulo
+          SET unidades_disponibles = unidades_disponibles - (
+                SELECT SUM(d.cantidad) FROM detalle_pedido d
+                 WHERE d.id_pedido = ? AND d.id_articulo = articulo.id_articulo
+              ),
+              fecha_actualizacion = CURRENT_TIMESTAMP
+        WHERE id_articulo IN (SELECT id_articulo FROM detalle_pedido WHERE id_pedido = ?)
+          AND EXISTS (
+            SELECT 1 FROM pedido
+             WHERE id_pedido = ? AND estado = 'pendiente' AND stock_descontado = 2
+          )`
+    ).bind(id_pedido, id_pedido, id_pedido),
+    env.DB.prepare(
+      `UPDATE pedido SET stock_descontado = 1
+        WHERE id_pedido = ? AND estado = 'pendiente' AND stock_descontado = 2`
+    ).bind(id_pedido)
+  ];
 }
 
 const PEDIDO_COLUMNS = 'id_pedido, id_cliente, numero_orden, subtotal, total, departamento_envio, ciudad_envio, direccion_envio, telefono_envio, costo_envio, estado';
@@ -266,17 +301,14 @@ export async function createPedido(env, input = {}, user) {
   const estado = ESTADO_PENDIENTE;
 
   // D1 no tiene transacciones interactivas: batch() ejecuta todo de forma atómica.
-  // Si alguna reserva de stock deja unidades < 0, el CHECK de la tabla falla y se revierte todo.
   const statements = [
-    env.DB.prepare('INSERT INTO pedido (id_cliente, numero_orden, subtotal, total, departamento_envio, ciudad_envio, direccion_envio, telefono_envio, costo_envio, estado, fecha_creacion) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)')
+    env.DB.prepare('INSERT INTO pedido (id_cliente, numero_orden, subtotal, total, departamento_envio, ciudad_envio, direccion_envio, telefono_envio, costo_envio, estado, stock_descontado, fecha_creacion) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, CURRENT_TIMESTAMP)')
       .bind(id_cliente, numero_orden, Number(subtotal), Number(total), departamento, ciudad, direccion, telefono, Number(costo_envio), estado)
   ];
   for (const line of lines) {
     statements.push(
       env.DB.prepare('INSERT INTO detalle_pedido (id_pedido, id_articulo, nombre_producto, cantidad, precio_unitario, subtotal, color_seleccionado, talla_seleccionada) VALUES ((SELECT id_pedido FROM pedido WHERE numero_orden = ?), ?, ?, ?, ?, ?, ?, ?)')
-        .bind(numero_orden, line.id_articulo, line.nombre_producto, line.cantidad, Number(line.precio_unitario), Number(line.subtotal), line.color_seleccionado, line.talla_seleccionada),
-      env.DB.prepare('UPDATE articulo SET unidades_disponibles = unidades_disponibles - ?, fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_articulo = ?')
-        .bind(line.cantidad, line.id_articulo)
+        .bind(numero_orden, line.id_articulo, line.nombre_producto, line.cantidad, Number(line.precio_unitario), Number(line.subtotal), line.color_seleccionado, line.talla_seleccionada)
     );
   }
 
@@ -311,25 +343,25 @@ export async function cancelPedido(env, value, user) {
   const id_pedido = positiveId(value, 'id_pedido');
   const isAdmin = user.tipo_usuario === 'administrador';
   const order = await (isAdmin
-    ? env.DB.prepare('SELECT id_pedido, id_cliente, estado FROM pedido WHERE id_pedido = ?').bind(id_pedido)
-    : env.DB.prepare('SELECT id_pedido, id_cliente, estado FROM pedido WHERE id_pedido = ? AND id_cliente = ?').bind(id_pedido, user.id)
+    ? env.DB.prepare('SELECT id_pedido, id_cliente, estado, stock_descontado FROM pedido WHERE id_pedido = ?').bind(id_pedido)
+    : env.DB.prepare('SELECT id_pedido, id_cliente, estado, stock_descontado FROM pedido WHERE id_pedido = ? AND id_cliente = ?').bind(id_pedido, user.id)
   ).first();
   if (!order) throw new AppError('Pedido no encontrado', 404);
   if (order.estado === ESTADO_CANCELADO) throw new AppError('El pedido ya fue cancelado', 409);
   if (order.estado !== ESTADO_PENDIENTE) throw new AppError('Solo se pueden cancelar pedidos pendientes', 409);
 
-  // Atómico: el stock solo se devuelve si el pedido sigue pendiente en el momento de ejecutar.
-  await env.DB.batch([
+  const results = await env.DB.batch([
     env.DB.prepare(
       `UPDATE articulo
           SET unidades_disponibles = unidades_disponibles + (SELECT COALESCE(SUM(d.cantidad), 0) FROM detalle_pedido d WHERE d.id_pedido = ? AND d.id_articulo = articulo.id_articulo),
               fecha_actualizacion = CURRENT_TIMESTAMP
         WHERE id_articulo IN (SELECT id_articulo FROM detalle_pedido WHERE id_pedido = ?)
-          AND (SELECT estado FROM pedido WHERE id_pedido = ?) = 'pendiente'`
+          AND EXISTS (SELECT 1 FROM pedido WHERE id_pedido = ? AND estado = 'pendiente' AND stock_descontado = 1)`
     ).bind(id_pedido, id_pedido, id_pedido),
     env.DB.prepare('UPDATE pedido SET estado = ? WHERE id_pedido = ? AND estado = ?').bind(ESTADO_CANCELADO, id_pedido, ESTADO_PENDIENTE)
   ]);
-  return { id_pedido, estado: ESTADO_CANCELADO, stock_restaurado: true };
+  if (!results[1].meta.changes) throw new AppError('Solo se pueden cancelar pedidos pendientes', 409);
+  return { id_pedido, estado: ESTADO_CANCELADO, stock_restaurado: Boolean(results[0].meta.changes) };
 }
 
 export async function confirmarPago(env, value, input = {}) {
@@ -345,16 +377,32 @@ export async function confirmarPago(env, value, input = {}) {
   const existing = await env.DB.prepare('SELECT id_pago FROM pago WHERE id_pedido = ? LIMIT 1').bind(id_pedido).first();
   if (existing) throw new AppError('El pedido ya tiene un pago registrado', 409);
 
-  const results = await env.DB.batch([
-    env.DB.prepare(
-      `INSERT INTO pago (id_pedido, importe, metodo_pago, referencia_transaccion)
-       SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM pedido WHERE id_pedido = ? AND estado = 'pendiente')`
-    ).bind(id_pedido, Number(centsToSql(importeCents)), metodo_pago, referencia, id_pedido),
-    env.DB.prepare('UPDATE pedido SET estado = ? WHERE id_pedido = ? AND estado = ?').bind(ESTADO_PAGADO, id_pedido, ESTADO_PENDIENTE)
-  ]);
-  if (!results[0].meta.changes) throw new AppError('Solo se puede registrar el pago de un pedido pendiente', 409);
+  const stockStatements = stockDebitStatements(env, id_pedido);
+  let results;
+  try {
+    results = await env.DB.batch([
+      ...stockStatements,
+      env.DB.prepare(
+        `INSERT INTO pago (id_pedido, importe, metodo_pago, referencia_transaccion)
+         SELECT ?, ?, ?, ?
+          WHERE EXISTS (SELECT 1 FROM pedido WHERE id_pedido = ? AND estado = 'pendiente' AND stock_descontado = 1)
+            AND NOT EXISTS (SELECT 1 FROM pago WHERE id_pedido = ?)`
+      ).bind(id_pedido, Number(centsToSql(importeCents)), metodo_pago, referencia, id_pedido, id_pedido),
+      env.DB.prepare(
+        `UPDATE pedido SET estado = ?
+          WHERE id_pedido = ? AND estado = ? AND EXISTS (SELECT 1 FROM pago WHERE id_pedido = ?)`
+      ).bind(ESTADO_PAGADO, id_pedido, ESTADO_PENDIENTE, id_pedido)
+    ]);
+  } catch (error) {
+    if (/CHECK constraint failed.*stock_descontado/i.test(String(error?.message))) {
+      throw new AppError('Cantidad no disponible en stock', 409);
+    }
+    throw error;
+  }
+  const paymentResult = results[stockStatements.length];
+  if (!paymentResult.meta.changes) throw new AppError('Solo se puede registrar el pago de un pedido pendiente', 409);
   return {
-    id_pago: results[0].meta.last_row_id,
+    id_pago: paymentResult.meta.last_row_id,
     id_pedido,
     importe: centsToSql(importeCents),
     metodo_pago,
@@ -379,13 +427,28 @@ export async function pagarPedidoSimulado(env, value, input = {}, user) {
   const existing = await env.DB.prepare('SELECT id_pago FROM pago WHERE id_pedido = ? LIMIT 1').bind(id_pedido).first();
   if (existing) throw new AppError('El pedido ya tiene un pago registrado', 409);
 
-  const results = await env.DB.batch([
-    env.DB.prepare(
-      `INSERT INTO pago (id_pedido, importe, metodo_pago, referencia_transaccion)
-       SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM pedido WHERE id_pedido = ? AND estado = 'pendiente')`
-    ).bind(id_pedido, Number(order.total), metodo, `SIMULADO-${order.numero_orden}`, id_pedido),
-    env.DB.prepare('UPDATE pedido SET estado = ? WHERE id_pedido = ? AND estado = ?').bind(ESTADO_PAGADO, id_pedido, ESTADO_PENDIENTE)
-  ]);
-  if (!results[0].meta.changes) throw new AppError('Solo se puede pagar un pedido pendiente', 409);
+  const stockStatements = stockDebitStatements(env, id_pedido);
+  let results;
+  try {
+    results = await env.DB.batch([
+      ...stockStatements,
+      env.DB.prepare(
+        `INSERT INTO pago (id_pedido, importe, metodo_pago, referencia_transaccion)
+         SELECT ?, ?, ?, ?
+          WHERE EXISTS (SELECT 1 FROM pedido WHERE id_pedido = ? AND estado = 'pendiente' AND stock_descontado = 1)
+            AND NOT EXISTS (SELECT 1 FROM pago WHERE id_pedido = ?)`
+      ).bind(id_pedido, Number(order.total), metodo, `SIMULADO-${order.numero_orden}`, id_pedido, id_pedido),
+      env.DB.prepare(
+        `UPDATE pedido SET estado = ?
+          WHERE id_pedido = ? AND estado = ? AND EXISTS (SELECT 1 FROM pago WHERE id_pedido = ?)`
+      ).bind(ESTADO_PAGADO, id_pedido, ESTADO_PENDIENTE, id_pedido)
+    ]);
+  } catch (error) {
+    if (/CHECK constraint failed.*stock_descontado/i.test(String(error?.message))) {
+      throw new AppError('Cantidad no disponible en stock', 409);
+    }
+    throw error;
+  }
+  if (!results[stockStatements.length].meta.changes) throw new AppError('Solo se puede pagar un pedido pendiente', 409);
   return getPedido(env, id_pedido, user);
 }

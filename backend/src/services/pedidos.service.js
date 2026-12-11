@@ -82,7 +82,7 @@ function simulatedCardMethod(card = {}) {
     throw new AppError('El CVV debe tener 3 dígitos', 400);
   }
   if (testCard.outcome === 'rejected') {
-    throw new AppError('Transacción rechazada. Por favor intente con otro método de pago', 402);
+    throw new AppError('La simulación de pago fue rechazada. Intente nuevamente', 402);
   }
   return `${testCard.brand} (simulado)`;
 }
@@ -123,6 +123,31 @@ function simulatedPaymentMethod(methodKey, input = {}) {
   }
 
   return METODOS_PAGO_SIMULADO.get(methodKey);
+}
+
+async function deductOrderStock(connection, id_pedido) {
+  const [lines] = await connection.execute(
+    'SELECT id_articulo, cantidad FROM detalle_pedido WHERE id_pedido = ? ORDER BY id_articulo FOR UPDATE',
+    [id_pedido]
+  );
+  const quantities = new Map();
+  for (const line of lines) {
+    const id = Number(line.id_articulo);
+    quantities.set(id, (quantities.get(id) || 0) + Number(line.cantidad));
+  }
+
+  for (const [id_articulo, cantidad] of quantities) {
+    const [result] = await connection.execute(
+      'UPDATE articulo SET unidades_disponibles = unidades_disponibles - ?, fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_articulo = ? AND unidades_disponibles >= ?',
+      [cantidad, id_articulo, cantidad]
+    );
+    if (result.affectedRows !== 1) throw new AppError('Cantidad no disponible en stock', 409);
+  }
+
+  await connection.execute(
+    'UPDATE pedido SET stock_descontado = 1 WHERE id_pedido = ? AND stock_descontado = 0',
+    [id_pedido]
+  );
 }
 
 function normalizeItems(items) {
@@ -291,7 +316,7 @@ async function createPedido(input = {}, user) {
     const total = centsToSql(totalCents + COSTO_ENVIO_CENTS);
     const numero_orden = orderNumber();
     const [orderResult] = await connection.execute(
-      'INSERT INTO pedido (id_cliente, numero_orden, subtotal, costo_envio, total, departamento_envio, ciudad_envio, direccion_envio, telefono_envio, estado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO pedido (id_cliente, numero_orden, subtotal, costo_envio, total, departamento_envio, ciudad_envio, direccion_envio, telefono_envio, estado, stock_descontado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)',
       [id_cliente, numero_orden, subtotal, costo_envio, total, departamento, ciudad, direccion, telefono, ESTADO_PENDIENTE]
     );
 
@@ -300,14 +325,10 @@ async function createPedido(input = {}, user) {
         'INSERT INTO detalle_pedido (id_pedido, id_articulo, nombre_producto, cantidad, precio_unitario, subtotal, color_seleccionado, talla_seleccionada) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         [orderResult.insertId, line.id_articulo, line.nombre_producto, line.cantidad, line.precio_unitario, line.subtotal, line.color_seleccionado, line.talla_seleccionada]
       );
-      const [stockResult] = await connection.execute(
-        'UPDATE articulo SET unidades_disponibles = unidades_disponibles - ?, fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_articulo = ? AND unidades_disponibles >= ?',
-        [line.cantidad, line.id_articulo, line.cantidad]
-      );
-      if (stockResult.affectedRows !== 1) throw new AppError('Cantidad no disponible en stock', 409);
     }
 
     if (simulatedMethod) {
+      await deductOrderStock(connection, orderResult.insertId);
       await connection.execute(
         'INSERT INTO pago (id_pedido, importe, metodo_pago, referencia_transaccion) VALUES (?, ?, ?, ?)',
         [orderResult.insertId, total, simulatedMethod, `SIMULADO-${numero_orden}`]
@@ -353,7 +374,7 @@ async function cancelPedido(value, user) {
     transactionStarted = true;
     const isAdmin = user.tipo_usuario === 'administrador';
     const [orders] = await connection.execute(
-      `SELECT id_pedido, id_cliente, estado FROM pedido WHERE id_pedido = ?${isAdmin ? '' : ' AND id_cliente = ?'} FOR UPDATE`,
+      `SELECT id_pedido, id_cliente, estado, stock_descontado FROM pedido WHERE id_pedido = ?${isAdmin ? '' : ' AND id_cliente = ?'} FOR UPDATE`,
       isAdmin ? [id_pedido] : [id_pedido, user.id]
     );
     if (!orders.length) throw new AppError('Pedido no encontrado', 404);
@@ -362,15 +383,18 @@ async function cancelPedido(value, user) {
       throw new AppError('Solo se pueden cancelar pedidos pendientes', 409);
     }
 
-    const [lines] = await connection.execute(
-      'SELECT id_articulo, cantidad FROM detalle_pedido WHERE id_pedido = ? FOR UPDATE',
-      [id_pedido]
-    );
-    for (const line of lines) {
-      await connection.execute(
-        'UPDATE articulo SET unidades_disponibles = unidades_disponibles + ?, fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_articulo = ?',
-        [line.cantidad, line.id_articulo]
+    const stockRestored = Number(orders[0].stock_descontado) === 1;
+    if (stockRestored) {
+      const [lines] = await connection.execute(
+        'SELECT id_articulo, cantidad FROM detalle_pedido WHERE id_pedido = ? FOR UPDATE',
+        [id_pedido]
       );
+      for (const line of lines) {
+        await connection.execute(
+          'UPDATE articulo SET unidades_disponibles = unidades_disponibles + ?, fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_articulo = ?',
+          [line.cantidad, line.id_articulo]
+        );
+      }
     }
     await connection.execute(
       'UPDATE pedido SET estado = ? WHERE id_pedido = ? AND estado = ?',
@@ -378,7 +402,7 @@ async function cancelPedido(value, user) {
     );
     await connection.commit();
     transactionStarted = false;
-    return { id_pedido, estado: ESTADO_CANCELADO, stock_restaurado: true };
+    return { id_pedido, estado: ESTADO_CANCELADO, stock_restaurado: stockRestored };
   } catch (error) {
     if (transactionStarted) await connection.rollback();
     throw error;
@@ -398,7 +422,7 @@ async function confirmarPago(value, input = {}) {
     await connection.beginTransaction();
     transactionStarted = true;
     const [orders] = await connection.execute(
-      'SELECT id_pedido, total, estado FROM pedido WHERE id_pedido = ? FOR UPDATE',
+      'SELECT id_pedido, total, estado, stock_descontado FROM pedido WHERE id_pedido = ? FOR UPDATE',
       [id_pedido]
     );
     if (!orders.length) throw new AppError('Pedido no encontrado', 404);
@@ -410,6 +434,7 @@ async function confirmarPago(value, input = {}) {
     const [existing] = await connection.execute('SELECT id_pago FROM pago WHERE id_pedido = ? LIMIT 1 FOR UPDATE', [id_pedido]);
     if (existing.length) throw new AppError('El pedido ya tiene un pago registrado', 409);
 
+    if (Number(orders[0].stock_descontado) === 0) await deductOrderStock(connection, id_pedido);
     const [result] = await connection.execute(
       'INSERT INTO pago (id_pedido, importe, metodo_pago, referencia_transaccion) VALUES (?, ?, ?, ?)',
       [id_pedido, centsToSql(importeCents), metodo_pago, referencia]
@@ -450,7 +475,7 @@ async function pagarPedidoSimulado(value, input = {}, user) {
     await connection.beginTransaction();
     transactionStarted = true;
     const [orders] = await connection.execute(
-      'SELECT id_pedido, id_cliente, numero_orden, total, estado FROM pedido WHERE id_pedido = ? AND id_cliente = ? FOR UPDATE',
+      'SELECT id_pedido, id_cliente, numero_orden, total, estado, stock_descontado FROM pedido WHERE id_pedido = ? AND id_cliente = ? FOR UPDATE',
       [id_pedido, user.id]
     );
     if (!orders.length) throw new AppError('Pedido no encontrado', 404);
@@ -464,6 +489,7 @@ async function pagarPedidoSimulado(value, input = {}, user) {
     );
     if (existing.length) throw new AppError('El pedido ya tiene un pago registrado', 409);
 
+    if (Number(order.stock_descontado) === 0) await deductOrderStock(connection, id_pedido);
     await connection.execute(
       'INSERT INTO pago (id_pedido, importe, metodo_pago, referencia_transaccion) VALUES (?, ?, ?, ?)',
       [id_pedido, order.total, metodo, `SIMULADO-${order.numero_orden}`]

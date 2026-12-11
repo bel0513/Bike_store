@@ -111,6 +111,7 @@ CREATE TABLE IF NOT EXISTS pedido (
   telefono_envio VARCHAR(30) NULL,
   costo_envio DECIMAL(10,2) NOT NULL DEFAULT 0,
   estado VARCHAR(30) NOT NULL DEFAULT 'pendiente',
+  stock_descontado TINYINT UNSIGNED NOT NULL DEFAULT 1,
   CONSTRAINT chk_pedido_totales CHECK (subtotal >= 0 AND total >= 0),
   CONSTRAINT chk_pedido_estado CHECK (estado IN ('pendiente', 'pagado', 'cancelado')),
   CONSTRAINT fk_pedido_cliente

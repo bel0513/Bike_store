@@ -1,29 +1,30 @@
 import { api } from './api';
 
 export async function getPedidos() {
-  const result = await api('/pedidos');
+  const result = await api('/orders');
   return result.data || [];
 }
 
 export async function getPedido(id) {
-  const result = await api(`/pedidos/${encodeURIComponent(id)}`);
+  const result = await api(`/orders/${encodeURIComponent(id)}`);
   return result.data;
 }
 
 export async function createPedido(data) {
-  const result = await api('/pedidos', { method: 'POST', body: JSON.stringify(data) });
+  const result = await api('/orders', { method: 'POST', body: JSON.stringify(data) });
   return result.data;
 }
 
 export async function cancelPedido(id) {
-  return api(`/pedidos/${encodeURIComponent(id)}/cancelar`, { method: 'PATCH' });
+  const result = await api(`/orders/${encodeURIComponent(id)}/cancel`, { method: 'PATCH' });
+  return result.data;
 }
 
 export async function confirmPayment(id, data) {
-  return api(`/pedidos/${encodeURIComponent(id)}/pagos`, { method: 'POST', body: JSON.stringify(data) });
+  return api(`/orders/${encodeURIComponent(id)}/payments`, { method: 'POST', body: JSON.stringify(data) });
 }
 
 export async function payPedidoSimulado(id, data) {
-  const result = await api(`/pedidos/${encodeURIComponent(id)}/pago-simulado`, { method: 'POST', body: JSON.stringify(data) });
+  const result = await api(`/orders/${encodeURIComponent(id)}/simulated-payment`, { method: 'POST', body: JSON.stringify(data) });
   return result.data;
 }

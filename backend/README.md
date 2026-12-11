@@ -8,6 +8,7 @@ API con Express 5, MySQL, bcrypt y JWT. Usa directamente el modelo `cliente`, `t
    Ejecuta también [`../sql/migrations/2026-11-18-add-articulo-variantes.sql`](../sql/migrations/2026-11-18-add-articulo-variantes.sql), que agrega opciones de color/talla y columnas de variante en los detalles existentes sin borrar datos.
    Ejecuta además [`../sql/migrations/2026-11-24-add-articulo-activo.sql`](../sql/migrations/2026-11-24-add-articulo-activo.sql) (activar/inactivar artículos) y [`../sql/migrations/2026-12-03-add-usuario-estado-rol.sql`](../sql/migrations/2026-12-03-add-usuario-estado-rol.sql), que agrega el estado de cuenta (`activo`) y la revocación del rol de administrador (`revocado`). Es aditiva y repetible: todas las cuentas existentes quedan activas.
    Para el checkout MySQL, ejecuta también [`../sql/migrations/2026-12-06-add-pedido-direccion-costo-envio.sql`](../sql/migrations/2026-12-06-add-pedido-direccion-costo-envio.sql), que agrega la dirección de entrega y el costo del envío a pedidos existentes.
+   Ejecuta [`../sql/migrations/2026-12-11-pedido-stock-al-pagar.sql`](../sql/migrations/2026-12-11-pedido-stock-al-pagar.sql) para agregar el indicador de inventario descontado. Los pedidos existentes quedan marcados como ya descontados para conservar el comportamiento de cancelación; los nuevos descuentan stock al aprobar el pago.
    Ejecuta [`../sql/actualizar_bike_store.sql`](../sql/actualizar_bike_store.sql) para agregar el porcentaje de descuento y la tabla de imágenes del catálogo; también revierte el rol temporal de Soporte si se había aplicado.
    Opcionalmente, después de preparar el esquema y tener al menos un administrador, ejecuta [`../sql/demo/2026-11-18-bicicletas-demostracion.sql`](../sql/demo/2026-11-18-bicicletas-demostracion.sql) para insertar cuatro bicicletas de muestra. Completa las opciones de esos productos solo cuando sus listas estén vacías; no cambia precios ni stock existentes. Precios, colores y tallas son ilustrativos/editables, no disponibilidad comercial confirmada.
    No ejecutes [`../sql/bike_store.sql`](../sql/bike_store.sql) para actualizar una base existente: incluye `DROP DATABASE IF EXISTS bike_store` y puede borrar todas las tablas y datos. Ese archivo sirve como referencia del esquema completo, no como migración.
@@ -37,7 +38,7 @@ API con Express 5, MySQL, bcrypt y JWT. Usa directamente el modelo `cliente`, `t
 | PATCH | `/api/usuarios/:tipo/:id/estado` | Administrador | Activa o inactiva una cuenta. Body: `{ "activo": true \| false }`. Una cuenta inactiva no puede iniciar sesión (ni con una sesión ya abierta) y su historial se conserva |
 | GET | `/api/pedidos` | JWT | Clientes ven los propios; administradores ven todos |
 | GET | `/api/pedidos/:id` | Propietario o administrador | Consulta pedido y detalle |
-| POST | `/api/pedidos` | Cliente | Crea un pedido y reserva stock en una transacción |
+| POST | `/api/pedidos` o `/api/orders` | Cliente | Crea un pedido pendiente; valida stock pero no lo descuenta |
 | POST | `/api/pedidos/:id/pago-simulado` | Propietario (cliente) | Valida y registra un pago de demostración sin contactar al banco ni guardar datos de tarjeta |
 | PATCH | `/api/pedidos/:id/cancelar` | Propietario o administrador | Cancela solo si sigue pendiente y devuelve stock una vez |
 | POST | `/api/pedidos/:id/pagos` | Administrador | Registra y confirma un pago previamente verificado fuera de esta API |
@@ -45,6 +46,8 @@ API con Express 5, MySQL, bcrypt y JWT. Usa directamente el modelo `cliente`, `t
 | GET | `/api/dashboard/reporte` | Administrador | Detalle de pedidos, productos e inventario para exportar a PDF/Excel |
 
 Las respuestas de inicio de sesión incluyen `user` y `token` en el nivel superior. Para las rutas protegidas envía `Authorization: Bearer <token>`.
+
+El alias `/api/orders` también admite `GET /:id`, `PATCH /:id/cancel`, `POST /:id/simulated-payment` y `POST /:id/payments`. El pago aprobado descuenta el stock en la misma transacción que registra el pago y marca la orden pagada. Si el pago se rechaza o se cancela, la orden queda pendiente o cancelada y no se descuenta stock. Los pedidos pendientes anteriores a esta migración conservan su stock ya descontado; si se cancelan, se restaura.
 
 El pago simulado valida los datos en el servidor y los descarta; solo persiste el método y una referencia `SIMULADO-*`. No se comunica con bancos/proveedores, no verifica fondos ni cobra. Usa exclusivamente datos ficticios: no envíes credenciales ni información real.
 
@@ -132,15 +135,15 @@ Crear pedido con token de cliente:
 }
 ```
 
-Cada variante se valida contra las listas configuradas, queda guardada en el detalle, y se mantiene en una línea distinta de la misma bicicleta. El servidor exige departamento, ciudad y dirección, suma cantidades de todas las variantes al validar y reservar stock, obtiene precios vigentes de MySQL y calcula `subtotal`, el costo fijo de envío de `$15.000 COP` y el `total`. El pedido queda pendiente de pago hasta el siguiente paso. Si falla cualquier paso, hace rollback.
+Cada variante se valida contra las listas configuradas, queda guardada en el detalle, y se mantiene en una línea distinta de la misma bicicleta. El servidor exige departamento, ciudad y dirección, suma cantidades de todas las variantes al validar existencias, obtiene precios vigentes de MySQL y calcula `subtotal`, el costo fijo de envío de `$15.000 COP` y el `total`. El pedido queda pendiente de pago y todavía no descuenta stock. Al aprobarse el pago, vuelve a validar y descuenta las cantidades dentro de la misma transacción; si no hay existencias suficientes, el pago no se registra y la orden sigue pendiente.
 
-La cancelación solo se permite para pedidos `pendiente`. El bloqueo transaccional del pedido y el cambio de estado a `cancelado` se hacen junto con la devolución de existencias; un segundo intento responde `409` y no suma el stock otra vez. Los pedidos pagados no se pueden cancelar con esta ruta.
+La cancelación solo se permite para pedidos `pendiente`. Los pedidos nuevos no reservan stock, así que cancelarlos no cambia el inventario. Los pedidos pendientes anteriores a la migración sí tienen el stock descontado; al cancelarlos, la transacción lo restaura una sola vez. Un segundo intento responde `409`. Los pedidos pagados no se pueden cancelar con esta ruta.
 
 `pedido.estado` admite `pendiente`, `pagado` y `cancelado`. Si se crea sin `metodo_pago_simulado`, queda `pendiente`; al registrar un pago verificado externamente o completar la simulación cambia a `pagado`; al cancelarlo cambia a `cancelado`.
 
 ## Pagos
 
-El checkout crea primero una orden pendiente y después envía `metodo_pago_simulado` y los datos de prueba a `POST /api/pedidos/:id/pago-simulado`. El servidor valida esos datos, marca la orden pagada y guarda únicamente el método `(simulado)` y una referencia `SIMULADO-*`. No hay pasarela ni confirmación de cobro real.
+El checkout crea primero una orden pendiente y después envía `metodo_pago_simulado` y los datos de prueba a `POST /api/orders/:id/simulated-payment` (también disponible como `/api/pedidos/:id/pago-simulado`). El servidor valida esos datos, descuenta el stock, marca la orden pagada y guarda únicamente el método `(simulado)` y una referencia `SIMULADO-*`. La tarjeta Visa `4000000000000002` devuelve `La simulación de pago fue rechazada. Intente nuevamente`; en ese caso el pedido sigue pendiente y el stock no cambia. No hay pasarela ni confirmación de cobro real.
 
 La ruta administrativa `POST /api/pedidos/:id/pagos` se conserva para registrar un pago verificado por fuera de la API; el importe debe coincidir con el total. Ejemplo:
 

@@ -47,6 +47,7 @@ export default function App() {
       <Route element={<ProtectedRoute requiredRole="cliente" />}>
         <Route path="mi-perfil" element={<ProfilePage />} />
         <Route path="mis-pedidos" element={<OrdersPage />} />
+        <Route path="pago/:orderId" element={<PaymentPage />} />
         <Route path="pedido/:id/pago" element={<PaymentPage />} />
         <Route path="pedido/:id" element={<OrderPage />} />
       </Route>

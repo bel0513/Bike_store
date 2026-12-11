@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertCircle, ArrowLeft, LockKeyhole } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { getPedido, payPedidoSimulado } from '../services/pedidos.service';
+import { cancelPedido, getPedido, payPedidoSimulado } from '../services/pedidos.service';
 import { formatCOP } from '../utils/catalog';
 import { formatCardExpiry, formatCardNumber, validateSimulatedCard } from '../utils/simulatedCard';
 import { validateSimulatedMethod } from '../utils/simulatedMethods';
@@ -15,10 +15,11 @@ const SIMULATED_PAYMENT_METHODS = [
   { value: 'tarjeta', label: 'Tarjeta débito/crédito', mark: '••' },
   { value: 'paypal', label: 'PayPal', mark: 'P' }
 ];
-const CARD_DECLINED_MESSAGE = 'Transacción rechazada. Por favor intente con otro método de pago';
+const CARD_DECLINED_MESSAGE = 'La simulación de pago fue rechazada. Intente nuevamente';
 
 export default function PaymentPage() {
-  const { id } = useParams();
+  const { orderId: routeOrderId, id: legacyId } = useParams();
+  const id = routeOrderId || legacyId;
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -28,6 +29,7 @@ export default function PaymentPage() {
   const [method, setMethod] = useState('nequi');
   const [error, setError] = useState('');
   const [paying, setPaying] = useState(false);
+  const [canceling, setCanceling] = useState(false);
   const [cardDeclined, setCardDeclined] = useState(false);
   const [cardErrors, setCardErrors] = useState({});
   const [card, setCard] = useState({ titular: '', numero_tarjeta: '', vencimiento: '', cvv: '' });
@@ -70,6 +72,7 @@ export default function PaymentPage() {
 
   async function pay(event) {
     event.preventDefault();
+    if (canceling) return;
     setCardDeclined(false);
     const validation = method === 'tarjeta'
       ? validateSimulatedCard(card)
@@ -94,6 +97,20 @@ export default function PaymentPage() {
       if (method === 'tarjeta' && err.message === CARD_DECLINED_MESSAGE) setCardDeclined(true);
     }
     finally { setPaying(false); }
+  }
+
+  async function cancelTransaction() {
+    if (paying || canceling) return;
+    setError('');
+    setCanceling(true);
+    try {
+      const canceled = await cancelPedido(order.id_pedido);
+      navigate(`/pedido/${order.id_pedido}`, { state: { order: { ...order, ...canceled } }, replace: true });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCanceling(false);
+    }
   }
 
   return <main className="page-width checkout-page">
@@ -188,9 +205,9 @@ export default function PaymentPage() {
           </>}
           <small className="simulated-payment-hint">Los datos se validan solo para esta demostración y no se guardan; el pedido conserva únicamente el método y la referencia simulada.</small>
         </fieldset>
-        <button className="button button-primary button-wide" type="submit" disabled={paying}>{paying ? 'Procesando…' : `Pagar ${formatCOP(order.total)} (simulado)`}</button>
-        <button className="button button-outline button-wide simulated-payment-cancel" type="button" disabled={paying} onClick={() => navigate(`/pedido/${order.id_pedido}`, { state: { order }, replace: true })}>Cancelar transacción</button>
-        <p className="checkout-payment-note">Si prefieres pagar más tarde, tu pedido queda pendiente en <Link to="/mis-pedidos">Mis pedidos</Link> con las existencias reservadas.</p>
+        <button className="button button-primary button-wide" type="submit" disabled={paying || canceling}>{paying ? 'Procesando…' : `Pagar ${formatCOP(order.total)} (simulado)`}</button>
+        <button className="button button-outline button-wide simulated-payment-cancel" type="button" disabled={paying || canceling} onClick={cancelTransaction}>{canceling ? 'Cancelando…' : 'Cancelar transacción'}</button>
+        <p className="checkout-payment-note">Si prefieres pagar más tarde, el pedido queda pendiente en <Link to="/mis-pedidos">Mis pedidos</Link>. El stock se descuenta al aprobarse un pago.</p>
       </form>
       <aside className="cart-summary checkout-summary">
         <h2>Resumen del pedido</h2>

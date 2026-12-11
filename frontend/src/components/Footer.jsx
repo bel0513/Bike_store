@@ -10,7 +10,7 @@ export default function Footer() {
         <div><h3>Te ayudamos</h3><Link to="/mantenimiento">Mantenimiento</Link><Link to="/nosotros">Nosotros</Link><Link to="/contacto">Contacto</Link><Link to="/mis-pedidos">Mis pedidos</Link><Link to="/registro">Crear cuenta</Link></div>
         <div className="footer-promise"><h3>Pedalea con confianza</h3><p><Truck size={17} /> Envíos a toda Colombia</p><p><ShieldCheck size={17} /> Compra segura</p><p><MapPin size={17} /> Hecho para tus rutas</p><Link to="/contacto">Contáctanos</Link></div>
       </div>
-      <div className="footer-bottom"><div className="page-width"><span>© {new Date().getFullYear()} BikeGo. Todos los derechos reservados.</span><span>El precio final y la disponibilidad se confirman al crear tu pedido.</span></div></div>
+      <div className="footer-bottom"><div className="page-width"><span>© {new Date().getFullYear()} BikeGo. Todos los derechos reservados.</span><span>La disponibilidad se vuelve a verificar al confirmar el pago.</span></div></div>
     </footer>
   );
 }

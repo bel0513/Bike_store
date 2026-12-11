@@ -62,6 +62,7 @@ app.use('/uploads', express.static(UPLOAD_ROOT, {
 app.use('/api/auth', authRoutes);
 app.use('/api/articulos', articulosRoutes);
 app.use('/api/pedidos', pedidosRoutes);
+app.use('/api/orders', pedidosRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/usuarios', usuariosRoutes);
 app.use('/auth', oauthRoutes);        // OAuth en /auth (no /api/auth)

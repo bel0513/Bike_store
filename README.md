@@ -53,7 +53,7 @@ Abre la dirección `Local` indicada en la terminal (normalmente `http://localhos
 - Fichas de producto con botones de color y talla. El panel de administración permite editar las listas para cualquier artículo. Si un producto solo tiene `talla` y no lista de tallas, se conserva esa talla como opción compatible.
 - El carrito local separa líneas del mismo producto por color/talla, mantiene las selecciones y controla las cantidades contra el stock total del artículo. Checkout y pedidos conservan cada variante en `detalle_pedido`.
 - En checkout se puede simular Nequi, PSE, Bancolombia, tarjeta Visa/Mastercard de prueba o PayPal. Los formularios validan formatos ficticios; no se conectan con proveedores, no guardan credenciales ni datos de pago, y no cobran dinero real.
-- El envío se coordina por separado y su costo no se incluye en el subtotal mostrado. La creación de pedidos valida precios y stock en el servidor y reserva existencias de forma transaccional.
+- El envío se coordina por separado y su costo no se incluye en el subtotal mostrado. Al crear un pedido se valida el stock; las existencias se descuentan de forma transaccional únicamente cuando se aprueba el pago. Si se cancela antes, no se modifica el inventario.
 - Registro/login de clientes y administradores, historial/detalle de pedidos, administración de artículos y cancelación de pedidos pendientes.
 
 Las fotos incluidas son imágenes de muestra asignadas por categoría. El esquema no almacena fotos; antes de publicar, reemplázalas con imágenes propias o con licencia adecuada. Los productos, precios y opciones demo deben verificarse y editarse antes de cualquier uso comercial.
