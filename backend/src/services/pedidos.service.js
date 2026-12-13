@@ -5,6 +5,7 @@ const {
   positiveId,
   requiredString,
   optionalString,
+  validatePhone,
   normalizeEmail,
   nonNegativeInteger,
   moneyToCents,
@@ -275,6 +276,7 @@ async function createPedido(input = {}, user) {
       const [phoneRows] = await connection.execute('SELECT telefono FROM telefono WHERE id_cliente = ? LIMIT 1', [id_cliente]);
       telefono = phoneRows[0]?.telefono || null;
     }
+    telefono = validatePhone(telefono, 'telefono_envio');
 
     const placeholders = ids.map(() => '?').join(', ');
     const [articleRows] = await connection.execute(

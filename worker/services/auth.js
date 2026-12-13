@@ -1,7 +1,7 @@
 import { AppError } from '../lib/http.js';
 import { hashPassword, verifyPassword, createToken } from '../lib/crypto.js';
 import { assertEmailDomainExists } from '../lib/email-domain.js';
-import { requiredString, normalizeEmail, passwordValue, optionalString } from '../lib/validation.js';
+import { requiredString, normalizeEmail, passwordValue, optionalString, validatePhone } from '../lib/validation.js';
 
 export function publicUser(row, tipo_usuario) {
   const isAdmin = tipo_usuario === 'administrador';
@@ -113,10 +113,7 @@ export async function updateProfile(env, tokenUser, input = {}) {
   if (!nombre || !direccion || !telefono) throw new AppError('Por favor complete todos los campos obligatorios', 400);
   if (nombre.length > 150) throw new AppError('El nombre no puede superar 150 caracteres', 400);
   if (direccion.length > 255) throw new AppError('La dirección no puede superar 255 caracteres', 400);
-  const digits = telefono.replace(/\D/g, '');
-  if (telefono.length > 30 || !/^[+\d\s().-]+$/.test(telefono) || digits.length < 7 || digits.length > 15) {
-    throw new AppError('Ingresa un teléfono válido, de 7 a 15 dígitos', 400);
-  }
+  const validTelefono = validatePhone(telefono);
 
   const exists = await env.DB.prepare('SELECT id_cliente FROM cliente WHERE id_cliente = ? LIMIT 1').bind(tokenUser.id).first();
   if (!exists) throw new AppError('La cuenta ya no existe', 401);
@@ -124,7 +121,7 @@ export async function updateProfile(env, tokenUser, input = {}) {
   await env.DB.batch([
     env.DB.prepare('UPDATE cliente SET nombre_completo = ?, direccion = ? WHERE id_cliente = ?').bind(nombre, direccion, tokenUser.id),
     env.DB.prepare('INSERT INTO telefono (id_cliente, telefono) VALUES (?, ?) ON CONFLICT(id_cliente) DO UPDATE SET telefono = excluded.telefono')
-      .bind(tokenUser.id, telefono)
+      .bind(tokenUser.id, validTelefono)
   ]);
   return getCurrentUser(env, tokenUser);
 }

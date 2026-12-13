@@ -1,4 +1,5 @@
 import { formatCOP } from './currency.js';
+import { addPdfPageNumbers, drawPdfHeader, loadBikeGoLogo } from './pdfBranding.js';
 
 const MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const periodText = (f) => (f.desde || f.hasta ? `${f.desde || 'inicio'} a ${f.hasta || 'hoy'}` : 'Todo el historial');
@@ -37,24 +38,58 @@ export async function buildExcel(data) {
   return wb.xlsx.writeBuffer();
 }
 
-export async function buildPdf(data) {
+export async function buildPdf(data, logoData) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
-  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const logo = logoData || await loadBikeGoLogo();
+  const title = 'Informe de ventas BikeGo';
+  const subtitle = `Periodo: ${periodText(data.filtros)} · Generado: ${new Date().toLocaleString('es-CO')}`;
+  const doc = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' });
   const r = data.resumen;
-  doc.setFontSize(18); doc.text('Informe de ventas BikeGo', 40, 48);
-  doc.setFontSize(10); doc.setTextColor(90);
-  doc.text(`Periodo: ${periodText(data.filtros)}   ·   Generado: ${new Date().toLocaleString('es-CO')}`, 40, 66);
-  doc.setTextColor(0);
-  autoTable(doc, { startY: 80, head: [['Indicador', 'Valor']], theme: 'grid', headStyles: { fillColor: [103, 68, 232] }, styles: { fontSize: 10 }, body: [
+  const sharedTable = {
+    theme: 'grid',
+    tableWidth: 740,
+    margin: { top: 98, left: 40, right: 40, bottom: 42 },
+    headStyles: { fillColor: [103, 68, 232], fontSize: 9, cellPadding: 6 },
+    styles: { fontSize: 8, cellPadding: 5, overflow: 'linebreak', valign: 'middle' },
+    didDrawPage: () => drawPdfHeader(doc, logo, title, subtitle)
+  };
+  const section = (heading, head, body, columnStyles, startAfter) => {
+    const pageHeight = doc.internal.pageSize.getHeight();
+    let headingY = startAfter + 28;
+    if (headingY + 112 > pageHeight - 42) {
+      doc.addPage();
+      headingY = 100;
+    }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.setTextColor(26, 34, 66);
+    doc.text(heading, 40, headingY);
+    autoTable(doc, {
+      ...sharedTable,
+      startY: headingY + 12,
+      head: [head],
+      body,
+      columnStyles,
+      rowPageBreak: 'avoid'
+    });
+  };
+
+  autoTable(doc, { ...sharedTable, startY: 104, head: [['Indicador', 'Valor']], columnStyles: { 0: { cellWidth: 470 }, 1: { cellWidth: 270 } }, body: [
     ['Ingresos generados', formatCOP(r.ingresos_totales)], ['Pedidos completados', String(r.pedidos_completados)],
     ['Unidades vendidas', String(r.unidades_vendidas)], ['Clientes registrados (acumulado)', String(r.clientes_registrados)]] });
-  const table = (title, head, body) => {
-    doc.setFontSize(12); doc.text(title, 40, doc.lastAutoTable.finalY + 28);
-    autoTable(doc, { startY: doc.lastAutoTable.finalY + 36, head: [head], body, theme: 'striped', headStyles: { fillColor: [103, 68, 232] }, styles: { fontSize: 8 } });
-  };
-  table('Productos vendidos', ['Producto', 'Unidades', 'Ingresos'], data.productos.map((p) => [p.nombre, p.unidades, formatCOP(p.ingresos)]));
-  table('Pedidos completados', ['Orden', 'Fecha', 'Cliente', 'Ciudad', 'Unid.', 'Total'], data.pedidos.map((p) => [p.numero_orden, p.fecha, p.cliente, p.ciudad_envio, p.unidades, formatCOP(p.total)]));
-  table('Inventario actual', ['Artículo', 'Categoría', 'Stock', 'Precio', 'Estado'], data.inventario.map((i) => [i.nombre, i.categoria, i.stock, formatCOP(i.precio), i.activo ? 'Activo' : 'Inactivo']));
+  section('Productos vendidos', ['Producto', 'Unidades', 'Ingresos'],
+    data.productos.map((p) => [p.nombre, p.unidades, formatCOP(p.ingresos)]),
+    { 0: { cellWidth: 450 }, 1: { cellWidth: 100, halign: 'right' }, 2: { cellWidth: 190, halign: 'right' } },
+    doc.lastAutoTable.finalY);
+  section('Pedidos completados', ['Orden', 'Fecha', 'Cliente', 'Ciudad', 'Unidades', 'Total'],
+    data.pedidos.map((p) => [p.numero_orden, p.fecha, p.cliente, p.ciudad_envio, p.unidades, formatCOP(p.total)]),
+    { 0: { cellWidth: 140 }, 1: { cellWidth: 90 }, 2: { cellWidth: 170 }, 3: { cellWidth: 140 }, 4: { cellWidth: 70, halign: 'right' }, 5: { cellWidth: 130, halign: 'right' } },
+    doc.lastAutoTable.finalY);
+  section('Inventario actual', ['Artículo', 'Categoría', 'Stock', 'Precio', 'Estado'],
+    data.inventario.map((i) => [i.nombre, i.categoria, i.stock, formatCOP(i.precio), i.activo ? 'Activo' : 'Inactivo']),
+    { 0: { cellWidth: 260 }, 1: { cellWidth: 160 }, 2: { cellWidth: 70, halign: 'right' }, 3: { cellWidth: 140, halign: 'right' }, 4: { cellWidth: 110 } },
+    doc.lastAutoTable.finalY);
+  addPdfPageNumbers(doc);
   return doc;
 }
 

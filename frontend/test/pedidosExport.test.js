@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import ExcelJS from 'exceljs';
 import { buildOrdersExcel, buildOrdersPdf, prepareOrdersReport } from '../src/utils/pedidosExport.js';
+
+async function logoData() {
+  const image = await readFile(new URL('../public/images/bikego-logo.png', import.meta.url));
+  return `data:image/png;base64,${image.toString('base64')}`;
+}
 
 const orders = [
   { id_pedido: 1, numero_orden: 'ORD-PAGADO', estado: 'pagado', subtotal: 100000, costo_envio: 15000, total: 115000, ciudad_envio: 'Bogotá', departamento_envio: 'Cundinamarca' },
@@ -36,9 +42,11 @@ test('el Excel descargable incluye el resumen y todas las órdenes con sus estad
 });
 
 test('el PDF generado contiene el título del historial y es un archivo válido', async () => {
-  const pdf = await buildOrdersPdf(orders);
+  const pdf = await buildOrdersPdf(orders, await logoData());
   const bytes = Buffer.from(pdf.output('arraybuffer'));
 
   assert.equal(bytes.subarray(0, 4).toString(), '%PDF');
+  assert.ok(pdf.internal.pageSize.getWidth() > pdf.internal.pageSize.getHeight());
+  assert.ok(pdf.lastAutoTable.columns.every((column) => column.width >= 60));
   assert.match(pdf.output(), /Historial de pedidos y pagos BikeGo/);
 });

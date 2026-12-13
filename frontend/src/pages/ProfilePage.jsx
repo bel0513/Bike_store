@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, Save, UserRound } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { getProfile, updateProfile } from '../services/auth.service';
 import AccountTabs from '../components/AccountTabs';
+import { isValidPhone } from '../utils/phone';
 
 const EMPTY = { nombre_completo: '', telefono: '', direccion: '' };
 const REQUIRED_MESSAGE = 'Por favor complete todos los campos obligatorios';
@@ -13,11 +14,6 @@ function toForm(user) {
     telefono: user?.telefono || '',
     direccion: user?.direccion || ''
   };
-}
-
-function validPhone(value) {
-  const digits = value.replace(/\D/g, '');
-  return /^[+\d\s().-]+$/.test(value) && digits.length >= 7 && digits.length <= 15;
 }
 
 export default function ProfilePage() {
@@ -75,7 +71,7 @@ export default function ProfilePage() {
 
     const empty = Object.keys(EMPTY).filter((key) => !form[key].trim());
     if (empty.length) return fail(empty, REQUIRED_MESSAGE, formElement);
-    if (!validPhone(form.telefono.trim())) return fail(['telefono'], 'Ingresa un teléfono válido, de 7 a 15 dígitos', formElement);
+    if (!isValidPhone(form.telefono)) return fail(['telefono'], 'Ingresa un teléfono válido, de 7 a 15 dígitos', formElement);
 
     setSubmitting(true);
     try {

@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
+import { ThemeProvider } from './context/ThemeContext';
 import StoreLayout from './components/StoreLayout';
 import ScrollToTop from './components/ScrollToTop';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -23,7 +24,7 @@ import AdminPage from './pages/AdminPage';
 import './assets/styles.css';
 
 export default function App() {
-  return <BrowserRouter><ScrollToTop /><AuthProvider><CartProvider><Routes>
+  return <BrowserRouter><ThemeProvider><ScrollToTop /><AuthProvider><CartProvider><Routes>
     <Route element={<StoreLayout />}>
       <Route index element={<HomePage />} />
       <Route path="bicicletas" element={<CategoryPage family="bicycle" />} />
@@ -56,5 +57,5 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Route>
-  </Routes></CartProvider></AuthProvider></BrowserRouter>;
+  </Routes></CartProvider></AuthProvider></ThemeProvider></BrowserRouter>;
 }

@@ -135,7 +135,7 @@ Crear pedido con token de cliente:
 }
 ```
 
-Cada variante se valida contra las listas configuradas, queda guardada en el detalle, y se mantiene en una línea distinta de la misma bicicleta. El servidor exige departamento, ciudad y dirección, suma cantidades de todas las variantes al validar existencias, obtiene precios vigentes de MySQL y calcula `subtotal`, el costo fijo de envío de `$15.000 COP` y el `total`. El pedido queda pendiente de pago y todavía no descuenta stock. Al aprobarse el pago, vuelve a validar y descuenta las cantidades dentro de la misma transacción; si no hay existencias suficientes, el pago no se registra y la orden sigue pendiente.
+Cada variante se valida contra las listas configuradas, queda guardada en el detalle, y se mantiene en una línea distinta de la misma bicicleta. El servidor exige departamento, ciudad, dirección y un teléfono válido de 7 a 15 dígitos (puede usar el teléfono guardado en el perfil si se omite `telefono_envio`). Suma cantidades de todas las variantes al validar existencias, obtiene precios vigentes de MySQL y calcula `subtotal`, el costo fijo de envío de `$15.000 COP` y el `total`. El pedido queda pendiente de pago y todavía no descuenta stock. Al aprobarse el pago, vuelve a validar y descuenta las cantidades dentro de la misma transacción; si no hay existencias suficientes, el pago no se registra y la orden sigue pendiente.
 
 La cancelación solo se permite para pedidos `pendiente`. Los pedidos nuevos no reservan stock, así que cancelarlos no cambia el inventario. Los pedidos pendientes anteriores a la migración sí tienen el stock descontado; al cancelarlos, la transacción lo restaura una sola vez. Un segundo intento responde `409`. Los pedidos pagados no se pueden cancelar con esta ruta.
 

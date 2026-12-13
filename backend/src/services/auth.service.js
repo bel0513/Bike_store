@@ -6,7 +6,8 @@ const {
   requiredString,
   normalizeEmail,
   passwordValue,
-  optionalString
+  optionalString,
+  validatePhone
 } = require('../utils/validation');
 const { assertEmailDomainExists } = require('../utils/email-domain');
 const crypto = require('node:crypto');
@@ -210,10 +211,7 @@ async function updateProfile(tokenUser, input = {}) {
   }
   if (nombre.length > 150) throw new AppError('El nombre no puede superar 150 caracteres', 400);
   if (direccion.length > 255) throw new AppError('La dirección no puede superar 255 caracteres', 400);
-  const digits = telefono.replace(/\D/g, '');
-  if (telefono.length > 30 || !/^[+\d\s().-]+$/.test(telefono) || digits.length < 7 || digits.length > 15) {
-    throw new AppError('Ingresa un teléfono válido, de 7 a 15 dígitos', 400);
-  }
+  const validTelefono = validatePhone(telefono);
 
   const [existing] = await pool.execute(
     'SELECT id_cliente FROM cliente WHERE id_cliente = ? LIMIT 1',
@@ -230,7 +228,7 @@ async function updateProfile(tokenUser, input = {}) {
     );
     await connection.execute(
       'INSERT INTO telefono (id_cliente, telefono) VALUES (?, ?) ON DUPLICATE KEY UPDATE telefono = VALUES(telefono)',
-      [tokenUser.id, telefono]
+      [tokenUser.id, validTelefono]
     );
     await connection.commit();
   } catch (error) {

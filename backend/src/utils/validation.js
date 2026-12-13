@@ -25,6 +25,15 @@ function optionalString(value, field, maxLength = 255) {
   return result || null;
 }
 
+function validatePhone(value, field = 'telefono') {
+  const phone = requiredString(value, field, 30);
+  const digits = phone.replace(/\D/g, '');
+  if (!/^[+\d\s().-]+$/.test(phone) || digits.length < 7 || digits.length > 15) {
+    throw new AppError(`${field} debe ser un teléfono válido, de 7 a 15 dígitos`, 400);
+  }
+  return phone;
+}
+
 function positiveId(value, field = 'id') {
   const id = Number(value);
   if (!Number.isSafeInteger(id) || id < 1) {
@@ -124,6 +133,7 @@ module.exports = {
   isStrongPassword,
   requiredString,
   optionalString,
+  validatePhone,
   positiveId,
   nonNegativeInteger,
   normalizeEmail,

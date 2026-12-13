@@ -10,6 +10,7 @@ import { formatCOP } from '../utils/catalog';
 import { discountedPrice, hasDiscount } from '../utils/pricing';
 import { SHIPPING_COST } from '../utils/shipping';
 import { STOCK_UNAVAILABLE_MESSAGE } from '../utils/cart';
+import { isValidPhone } from '../utils/phone';
 
 const ADDRESS_ERROR = 'Debe ingresar una dirección de envío válida';
 
@@ -122,6 +123,12 @@ export default function CheckoutPage() {
       formElement.elements[missing[0]]?.focus();
       return;
     }
+    if (!isValidPhone(form.telefono_envio)) {
+      setInvalid(['telefono_envio']);
+      setError('Ingresa un teléfono válido, de 7 a 15 dígitos.');
+      formElement.elements.telefono_envio?.focus();
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -188,7 +195,7 @@ export default function CheckoutPage() {
           </label>
         )}
         <label>Teléfono de contacto
-          <input name="telefono_envio" type="tel" autoComplete="tel" value={form.telefono_envio} onChange={change} placeholder="+57 300 000 0000" maxLength="30" />
+          <input name="telefono_envio" type="tel" autoComplete="tel" value={form.telefono_envio} onChange={change} placeholder="+57 300 000 0000" maxLength="30" aria-invalid={invalid.includes('telefono_envio')} />
         </label>
 
         <div className="checkout-contact">Pedido a nombre de <b>{user?.nombre_completo || user?.nombre}</b></div>

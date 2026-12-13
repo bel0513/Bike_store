@@ -1,6 +1,6 @@
 import { AppError } from '../lib/http.js';
 import {
-  positiveId, requiredString, optionalString, normalizeEmail, nonNegativeInteger,
+  positiveId, requiredString, optionalString, validatePhone, normalizeEmail, nonNegativeInteger,
   moneyToCents, discountedPriceCents, centsToSql, dbMoneyToCents, moneyOut
 } from '../lib/validation.js';
 
@@ -258,6 +258,7 @@ export async function createPedido(env, input = {}, user) {
     const phone = await env.DB.prepare('SELECT telefono FROM telefono WHERE id_cliente = ? LIMIT 1').bind(id_cliente).first();
     telefono = phone?.telefono || null;
   }
+  telefono = validatePhone(telefono, 'telefono_envio');
 
   const placeholders = ids.map(() => '?').join(', ');
   const { results: articleRows } = await env.DB.prepare(

@@ -1,4 +1,5 @@
 import { formatCOP } from './currency.js';
+import { addPdfPageNumbers, drawPdfHeader, loadBikeGoLogo } from './pdfBranding.js';
 
 const MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const CURRENCY = '"$"#,##0';
@@ -77,38 +78,58 @@ export async function buildOrdersExcel(orders) {
   return workbook.xlsx.writeBuffer();
 }
 
-export async function buildOrdersPdf(orders) {
+export async function buildOrdersPdf(orders, logoData) {
   const report = prepareOrdersReport(orders);
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
-  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
-  doc.setFontSize(18);
-  doc.text('Historial de pedidos y pagos BikeGo', 40, 48);
-  doc.setFontSize(10);
-  doc.setTextColor(90);
-  doc.text(`Generado: ${report.generatedAt.toLocaleString('es-CO')} · Total: ${report.count} pedidos`, 40, 66);
-  doc.setTextColor(0);
-
+  const logo = logoData || await loadBikeGoLogo();
+  const title = 'Historial de pedidos y pagos BikeGo';
+  const subtitle = `Generado: ${report.generatedAt.toLocaleString('es-CO')} · Total: ${report.count} pedidos`;
+  const doc = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' });
+  const sharedTable = {
+    head: [['Estado', 'Cantidad', 'Valor de pedidos']],
+    theme: 'grid',
+    tableWidth: 740,
+    margin: { top: 98, left: 40, right: 40, bottom: 42 },
+    headStyles: { fillColor: [103, 68, 232], fontSize: 9, cellPadding: 6 },
+    styles: { fontSize: 8, cellPadding: 5, overflow: 'linebreak', valign: 'middle' },
+    rowPageBreak: 'avoid',
+    didDrawPage: () => drawPdfHeader(doc, logo, title, subtitle)
+  };
   autoTable(doc, {
-    startY: 82,
+    ...sharedTable,
+    startY: 104,
     head: [['Estado', 'Cantidad', 'Valor de pedidos']],
     body: STATUSES.map(({ id, label }) => [label, String(report.summary[id].count), formatCOP(report.summary[id].total)]),
-    theme: 'grid',
-    headStyles: { fillColor: [103, 68, 232] },
-    styles: { fontSize: 9 }
+    columnStyles: { 0: { cellWidth: 280 }, 1: { cellWidth: 120, halign: 'right' }, 2: { cellWidth: 340, halign: 'right' } }
   });
+
+  const headingY = doc.lastAutoTable.finalY + 28;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(26, 34, 66);
+  doc.text('Pedidos', 40, headingY);
   autoTable(doc, {
-    startY: doc.lastAutoTable.finalY + 22,
+    ...sharedTable,
+    startY: headingY + 12,
     head: [['N.º de orden', 'Estado', 'Destino', 'Subtotal', 'Envío', 'Total']],
     body: report.rows.map((row) => [
       row.numero_orden, row.estado, row.destino, formatCOP(row.subtotal), formatCOP(row.envio), formatCOP(row.total)
     ]),
-    theme: 'striped',
-    headStyles: { fillColor: [103, 68, 232] },
-    styles: { fontSize: 7 }
+    columnStyles: {
+      0: { cellWidth: 140 },
+      1: { cellWidth: 120 },
+      2: { cellWidth: 180 },
+      3: { cellWidth: 110, halign: 'right' },
+      4: { cellWidth: 90, halign: 'right' },
+      5: { cellWidth: 100, halign: 'right' }
+    }
   });
+  addPdfPageNumbers(doc);
+  doc.setPage(doc.getNumberOfPages());
+  doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
-  doc.setTextColor(90);
-  doc.text('Los pedidos pendientes y cancelados no representan pagos completados.', 40, doc.internal.pageSize.getHeight() - 24);
+  doc.setTextColor(95, 102, 120);
+  doc.text('Los pedidos pendientes y cancelados no representan pagos completados.', 40, doc.internal.pageSize.getHeight() - 18);
   return doc;
 }
 

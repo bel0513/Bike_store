@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import ExcelJS from 'exceljs';
 import { buildExcel, buildPdf } from '../src/utils/reporteExport.js';
+
+async function logoData() {
+  const image = await readFile(new URL('../public/images/bikego-logo.png', import.meta.url));
+  return `data:image/png;base64,${image.toString('base64')}`;
+}
 
 const report = {
   filtros: { desde: '2026-12-01', hasta: '2026-12-31' },
@@ -42,10 +48,12 @@ test('el XLSX se puede abrir y contiene encabezados y datos de ventas e inventar
 });
 
 test('el PDF generado contiene el encabezado del informe y es un archivo PDF válido', async () => {
-  const pdf = await buildPdf(report);
+  const pdf = await buildPdf(report, await logoData());
   const bytes = Buffer.from(pdf.output('arraybuffer'));
 
   assert.equal(bytes.subarray(0, 4).toString(), '%PDF');
   assert.ok(pdf.getNumberOfPages() >= 1);
+  assert.ok(pdf.internal.pageSize.getWidth() > pdf.internal.pageSize.getHeight());
+  assert.ok(pdf.lastAutoTable.columns.every((column) => column.width >= 60));
   assert.match(pdf.output(), /Informe de ventas BikeGo/);
 });
