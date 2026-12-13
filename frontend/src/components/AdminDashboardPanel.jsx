@@ -12,6 +12,8 @@ const PRESETS = [
 ];
 
 const toISO = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const MIN_REPORT_DATE = '2025-01-01';
+const today = toISO(new Date());
 
 function presetRange(id) {
   const end = new Date();
@@ -38,7 +40,12 @@ export default function AdminDashboardPanel() {
   const [exporting, setExporting] = useState('');
   const [exportMsg, setExportMsg] = useState(null);
   const rangeError = preset === 'personalizado' && (!range.desde || !range.hasta) ? 'Selecciona la fecha inicial y la final.'
-    : range.desde && range.hasta && range.desde > range.hasta ? 'La fecha inicial no puede ser posterior a la fecha final.' : '';
+    : range.desde && range.desde < MIN_REPORT_DATE ? 'La fecha inicial no puede ser anterior a 2025-01-01.'
+    : range.hasta && range.hasta < MIN_REPORT_DATE ? 'La fecha final no puede ser anterior a 2025-01-01.'
+    : range.desde && range.desde > today ? 'La fecha inicial no puede ser futura.'
+    : range.hasta && range.hasta > today ? 'La fecha final no puede ser futura.'
+    : range.desde && range.hasta && range.desde > range.hasta ? 'La fecha inicial no puede ser posterior a la fecha final.'
+    : '';
 
   async function exportReport(format) {
     setExportMsg(null);
@@ -82,8 +89,8 @@ export default function AdminDashboardPanel() {
     <div className="dashboard-filters" role="group" aria-label="Rango de fechas">
       {PRESETS.map((item) => <button type="button" key={item.id} className={preset === item.id ? 'active' : ''} aria-pressed={preset === item.id} onClick={() => choosePreset(item.id)}>{item.label}</button>)}
       {preset === 'personalizado' && <span className="dashboard-dates">
-        <label>Desde<input type="date" value={range.desde} max={range.hasta || undefined} onChange={(e) => setRange({ ...range, desde: e.target.value })} /></label>
-        <label>Hasta<input type="date" value={range.hasta} min={range.desde || undefined} onChange={(e) => setRange({ ...range, hasta: e.target.value })} /></label>
+        <label>Desde<input type="date" value={range.desde} min={MIN_REPORT_DATE} max={range.hasta && range.hasta < today ? range.hasta : today} onChange={(e) => setRange({ ...range, desde: e.target.value })} /></label>
+        <label>Hasta<input type="date" value={range.hasta} min={range.desde || MIN_REPORT_DATE} max={today} onChange={(e) => setRange({ ...range, hasta: e.target.value })} /></label>
       </span>}
     </div>
 

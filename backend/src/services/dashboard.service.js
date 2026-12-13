@@ -8,6 +8,28 @@ const ORDER_RANGE = `p.numero_orden LIKE 'ORD-________-%'
   AND (? IS NULL OR ${ORDER_DAY} <= ?)`;
 const MAX_DAYS_BY_DAY = 62;
 const TOP_LIMIT = 5;
+const MIN_REPORT_DATE = '2025-01-01';
+
+function todayInColombia() {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Bogota',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function validateReportDate(value, field) {
+  if (!value) return;
+  if (value < MIN_REPORT_DATE) {
+    throw new AppError(`${field} no puede ser anterior a ${MIN_REPORT_DATE}`, 400);
+  }
+  if (value > todayInColombia()) {
+    throw new AppError(`${field} no puede ser una fecha futura`, 400);
+  }
+}
 
 function parseDate(value, field) {
   if (value === undefined || value === null || value === '') return null;
@@ -24,6 +46,8 @@ function parseDate(value, field) {
 function parseFilters(query = {}) {
   const desde = parseDate(query.desde, 'desde');
   const hasta = parseDate(query.hasta, 'hasta');
+  validateReportDate(desde, 'La fecha inicial');
+  validateReportDate(hasta, 'La fecha final');
   if (desde && hasta && desde > hasta) {
     throw new AppError('La fecha inicial no puede ser posterior a la fecha final', 400);
   }
